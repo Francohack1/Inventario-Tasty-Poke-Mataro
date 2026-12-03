@@ -604,21 +604,34 @@ function fmtN(n){ return n==null ? "—" : (Math.round(n*100)/100).toString().re
 function fmtFecha(iso){ const [y,m,d]=iso.split("-"); return d+"/"+m+"/"+y; }
 function parseFecha(f){ const m=String(f).trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m? m[3]+"-"+m[2]+"-"+m[1] : null; }
 let PREV={};
+function parseLotesStr(str){
+  return String(str||"").split(/,\s*(?=\d{2}\/\d{2}\/\d{4})/).map(s=>{
+    const m=s.trim().match(/^(\d{2}\/\d{2}\/\d{4})(?:\s*\(([\d.,]+)\))?(?:\s*#(.+))?$/);
+    if(!m) return null;
+    const f=parseFecha(m[1]); if(!f) return null;
+    return {f, q: m[2]!=null? parseFloat(m[2].replace(",",".")) : null, n: (m[3]||"").trim()};
+  }).filter(Boolean);
+}
+/* Último vencimiento conocido de cada producto. Se busca hacia atrás en el historial:
+   un inventario nuevo (filas con lv) que no tiene lote para el producto significa "revisado: ya no está" y corta la búsqueda. */
 function calcPrev(){
-  PREV={}; const h=S.history[0]; if(!h || !h.rows) return;
-  h.rows.forEach(r=>{
-    if(!r.lotes) return;
-    let k=r.key; 
-    if(!k){ const p=S.productos.find(x=>x.nombre===r.nombre); k=p&&p.key; }
-    if(!k) return;
-    const fs=String(r.lotes).split(",").map(s=>{
-      const m=s.trim().match(/^(\d{2}\/\d{2}\/\d{4})(?:\s*\(([\d.,]+)\))?(?:\s*#(.+))?$/);
-      if(!m) return null;
-      const f=parseFecha(m[1]); if(!f) return null;
-      return {f, q: m[2]!=null? parseFloat(m[2].replace(",",".")) : null, n: (m[3]||"").trim()};
-    }).filter(Boolean);
-    if(fs.length) PREV[k]=fs;
+  PREV={};
+  const hist=(S.history||[]).filter(h=>h && h.rows).slice().sort((a,b)=>String(b.iso).localeCompare(String(a.iso)));
+  const mapas=hist.map(h=>{ const m={}; h.rows.forEach(r=>{ let k=r.key; if(!k){ const p=S.productos.find(x=>x.nombre===r.nombre); k=p&&p.key; } if(k) m[k]=r; }); return m; });
+  S.productos.forEach(p=>{
+    for(const m of mapas){
+      const r=m[p.key]; if(!r) continue;
+      if(r.lotes){ const fs=parseLotesStr(r.lotes); if(fs.length){ PREV[p.key]=fs; } break; }
+      if(r.lv) break;
+    }
   });
+}
+function lotesStr(ls){ return ls.map(l=>fmtFecha(l.f)+(l.q!=null?" ("+fmtN(l.q)+")":"")+(l.n?" #"+l.n:"")).join(", "); }
+function lotesFila(k){
+  const ls=lotesDe(k);
+  if(ls.length) return {lotes:lotesStr(ls), lrev:"Sí", lv:1};
+  if(prevPendiente(k)) return {lotes:lotesStr(PREV[k]), lrev:"NO (del inventario anterior)", lv:1};
+  return {lotes:"", lrev:"", lv:1};
 }
 function diasDeKey(k){ const p=S.productos.find(x=>x.key===k); return diasDe(p); }
 function prevPendiente(key){ return !!PREV[key] && !S.lotesOk[key] && !(S.lotes[key]||[]).length; }
@@ -1081,7 +1094,7 @@ window.addEventListener("online",()=>pushConteo(true));
 setInterval(()=>{ if(Object.keys(S.pend).length) pushConteo(true); }, 15000);
 function respaldoLocal(){
   const fecha=new Date(); const fstr=String(fecha.getDate()).padStart(2,"0")+"/"+String(fecha.getMonth()+1).padStart(2,"0")+"/"+fecha.getFullYear();
-  const rows=S.productos.map(p=>{ const c=cnt(p.key); return {key:p.key,id:p.id||"",fam:p.fam,nombre:p.nombre,bc:p.bc,unidad:p.unidad,prov:p.prov||"",sino:!!p.sino,min:p.min==null?"":p.min,h:c.h,a:c.a,total:totalOf(p.key),nota:S.notas[p.key]||"",lotes:lotesDe(p.key).map(l=>fmtFecha(l.f)+(l.q!=null?" ("+fmtN(l.q)+")":"")+(l.n?" #"+l.n:"")).join(", "),pedir:S.pedir[p.key]?"SÍ":""}; });
+  const rows=S.productos.map(p=>{ const c=cnt(p.key); return {key:p.key,id:p.id||"",fam:p.fam,nombre:p.nombre,bc:p.bc,unidad:p.unidad,prov:p.prov||"",sino:!!p.sino,min:p.min==null?"":p.min,h:c.h,a:c.a,total:totalOf(p.key),nota:S.notas[p.key]||"",...lotesFila(p.key), pedir:S.pedir[p.key]?"SÍ":""}; });
   const inv={fecha:fstr, iso:fecha.toISOString(), persona:S.persona||"?", inicio:S.inicio, finHora:hhmm(), participantes:S.participantes.slice(), rows};
   downloadBlob(buildXlsx(inv),"RESPALDO_sin_enviar_"+fstr.replace(/\//g,"-")+".xlsx");
 }
@@ -1123,7 +1136,7 @@ $("#finOk").onclick=()=>{
   const desbal=S.productos.filter(p=>lotesDesbalance(p));
   if(desbal.length && !confirm("⚠️ En "+desbal.length+" producto(s) las unidades de los lotes NO coinciden con lo contado:\n\n"+desbal.map(p=>"• "+p.nombre+": contado "+fmtN(totalOf(p.key))+" u, lotes "+fmtN(sumaLotes(p.key))+" u").join("\n")+"\n\n¿Finalizar igual?")) return;
   const sinVenc=S.productos.filter(p=>prevPendiente(p.key));
-  if(sinVenc.length && !confirm("📅 Hay "+sinVenc.length+" productos con fecha de vencimiento del inventario anterior SIN CONFIRMAR:\n\n"+sinVenc.map(p=>"• "+p.nombre+" ("+PREV[p.key].map(fmtLote).join(" / ")+")").join("\n")+"\n\n¿Finalizar igual? (se enviarán sin fecha)")) return;
+  if(sinVenc.length && !confirm("📅 Hay "+sinVenc.length+" productos con vencimiento del inventario anterior SIN REVISAR. Se van a mantener en el Excel marcados como \"sin revisar\":\n\n"+sinVenc.map(p=>"• "+p.nombre+" ("+PREV[p.key].map(fmtLote).join(" / ")+")").join("\n")+"\n\n¿Finalizar igual? (se enviarán sin fecha)")) return;
   S.persona=persona; refreshPersona();
   const fecha=new Date();
   const fstr=String(fecha.getDate()).padStart(2,"0")+"/"+String(fecha.getMonth()+1).padStart(2,"0")+"/"+fecha.getFullYear();
@@ -1132,7 +1145,7 @@ $("#finOk").onclick=()=>{
     return {key:p.key, id:p.id||"", fam:p.fam, nombre:p.nombre, bc:p.bc, unidad:p.unidad,
       prov:p.prov||"", sino:!!p.sino, min:p.min==null?"":p.min,
       h:c.h, a:c.a, total:totalOf(p.key), nota:S.notas[p.key]||"",
-      lotes:lotesDe(p.key).map(l=>fmtFecha(l.f)+(l.q!=null?" ("+fmtN(l.q)+")":"")+(l.n?" #"+l.n:"")).join(", "), pedir:S.pedir[p.key]?"SÍ":""};
+      ...lotesFila(p.key), pedir:S.pedir[p.key]?"SÍ":""};
   });
   if(!S.participantes.includes(persona)) S.participantes.push(persona);
   const inv={fecha:fstr, iso:fecha.toISOString(), persona,
@@ -1277,14 +1290,23 @@ function downloadBlob(blob,name){
 /* ================= XLSX (sin librerías, funciona offline) ================= */
 function partesLotes(str){
   const out={f:[],q:[],n:[]};
-  String(str||"").split(",").forEach(x=>{ const m=x.trim().match(/^(\d{2}\/\d{2}\/\d{4})(?:\s*\(([\d.,]+)\))?(?:\s*#(.+))?$/); if(!m) return;
+  String(str||"").split(/,\s*(?=\d{2}\/\d{2}\/\d{4})/).forEach(x=>{ const m=x.trim().match(/^(\d{2}\/\d{2}\/\d{4})(?:\s*\(([\d.,]+)\))?(?:\s*#(.+))?$/); if(!m) return;
     out.f.push(m[1]); out.q.push(m[2]||""); out.n.push((m[3]||"").trim()); });
   return {fechas:out.f.join(" / "), unid:out.q.filter(Boolean).join(" / "), lotes:out.n.filter(Boolean).join(" / ")};
 }
 function textoVenc(h){
-  const v=(h.rows||[]).filter(r=>r.lotes).map(r=>{ const p=partesLotes(r.lotes); return "• "+r.nombre+": vence "+p.fechas+(p.unid?" ("+p.unid+" u)":"")+(p.lotes?" · lote "+p.lotes:""); });
-  return v.length? "\n\nVENCIMIENTOS Y LOTES ("+v.length+"):\n"+v.join("\n") : "\n\nVencimientos y lotes: ninguno cargado.";
+  const hoy=new Date().toISOString().slice(0,10);
+  const v=[];
+  (h.rows||[]).filter(r=>r.lotes).forEach(r=>{
+    parseLotesStr(r.lotes).forEach(l=>{
+      const venc=l.f<hoy, pronto=!venc && (new Date(l.f)-new Date(hoy))/864e5<=7;
+      v.push({f:l.f, t:"• "+(venc?"⚠️ VENCIDO ":pronto?"⏰ ":"")+r.nombre+": vence "+fmtFecha(l.f)+(l.q!=null?" ("+fmtN(l.q)+" u)":"")+(l.n?" · lote "+l.n:"")+(r.lrev && r.lrev!=="Sí"?" · SIN REVISAR (del inventario anterior)":"")});
+    });
+  });
+  v.sort((a,b)=>a.f.localeCompare(b.f));
+  return v.length? "\n\nVENCIMIENTOS Y LOTES ("+v.length+"), del más próximo al más lejano:\n"+v.map(x=>x.t).join("\n") : "\n\nVencimientos y lotes: ninguno cargado.";
 }
+
 function buildXlsx(inv){
   const xe=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   function sheetXML(rows){
@@ -1304,16 +1326,16 @@ function buildXlsx(inv){
   function colName(i){ let s=""; i++; while(i){ s=String.fromCharCode(65+(i-1)%26)+s; i=Math.floor((i-1)/26);} return s; }
 
   // Hoja 1: formato Ágora
-  const h1=["Id","Familia","Nombre","Ubicación","Código Barras","Unidad","Stock Teórico (Uds. Venta)","Stock Real (Uds. Venta)","Fecha vencimiento","Lote","Unid. por lote"];
-  const s1=[h1, ...inv.rows.map(r=>[r.id===""?"":Number(r.id), r.fam, r.nombre, "", r.bc, r.unidad, "", r.total==null?"":(r.sino?(r.total===1?"Sí":"No"):r.total), ...(p=>[p.fechas,p.lotes,p.unid])(partesLotes(r.lotes))])];
+  const h1=["Id","Familia","Nombre","Ubicación","Código Barras","Unidad","Stock Teórico (Uds. Venta)","Stock Real (Uds. Venta)","Fecha vencimiento","Lote","Unid. por lote","Lote revisado"];
+  const s1=[h1, ...inv.rows.map(r=>[r.id===""?"":Number(r.id), r.fam, r.nombre, "", r.bc, r.unidad, "", r.total==null?"":(r.sino?(r.total===1?"Sí":"No"):r.total), ...(p=>[p.fechas,p.lotes,p.unid])(partesLotes(r.lotes)), r.lrev||""])];
   // Hoja 2: detalle
-  const h2=["Nombre","Familia","Prov.","Zona 1","Zona 2","Total","Mínimo","Nota","Fecha vencimiento","Lote","Unid. por lote","Pedir"];
+  const h2=["Nombre","Familia","Prov.","Zona 1","Zona 2","Total","Mínimo","Nota","Fecha vencimiento","Lote","Unid. por lote","Lote revisado","Pedir"];
   const s2=[["Inventario — Tasty Poke Mataró"],
     ["Fecha", inv.fecha],
     ["Iniciado por", (inv.inicio&&inv.inicio.quien)||inv.persona, "Hora inicio", (inv.inicio&&inv.inicio.hora)||""],
     ["Finalizado por", inv.persona, "Hora fin", inv.finHora||""],
     ["Participantes", (inv.participantes||[inv.persona]).join(", ")],[],
-    h2, ...inv.rows.map(r=>[r.nombre, r.fam||"", r.prov||"", r.sino?(r.h==null?"":(r.h===1?"Sí":"No")):(r.h==null?"":r.h), r.a==null?"":r.a, r.sino?"":(r.total==null?"":r.total), r.min===""?"":r.min, r.nota, ...(p=>[p.fechas,p.lotes,p.unid])(partesLotes(r.lotes)), r.pedir||""])];
+    h2, ...inv.rows.map(r=>[r.nombre, r.fam||"", r.prov||"", r.sino?(r.h==null?"":(r.h===1?"Sí":"No")):(r.h==null?"":r.h), r.a==null?"":r.a, r.sino?"":(r.total==null?"":r.total), r.min===""?"":r.min, r.nota, ...(p=>[p.fechas,p.lotes,p.unid])(partesLotes(r.lotes)), r.lrev||"", r.pedir||""])];
 
   const files=[
     ["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
@@ -1550,6 +1572,16 @@ document.addEventListener("click",e=>{
 $("#ayudaBtn").onclick=()=>{ [["#diasAct"],["#diasAct2"]].forEach(([s])=>{ const d=$(s); if(d) d.textContent=diasAlerta()+" días"; }); openM("mAyuda"); };
 if(!localStorage.getItem(AYUDA_KEY)){ localStorage.setItem(AYUDA_KEY,"1"); openM("mAyuda"); }
 if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+const APP_VER="2026-12-03a";
+async function checkVersion(){
+  try{
+    const t=await (await fetch("./index.html?nocache="+Date.now(),{cache:"no-store"})).text();
+    const m=t.match(/const APP_VER="([^"]+)"/);
+    if(m && m[1]!==APP_VER && !document.querySelector(".modal-bg.open")){ save(); location.reload(); }
+  }catch(e){}
+}
+setTimeout(checkVersion,4000); setInterval(checkVersion,5*60*1000);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkVersion(); });
 </script>
 </body>
 </html>
