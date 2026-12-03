@@ -1,4 +1,4 @@
-const CACHE = "inv-bebidas-v1";
+const CACHE = "inv-bebidas-v2";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
