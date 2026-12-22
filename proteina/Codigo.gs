@@ -4,13 +4,12 @@
  * calcula la desviación y envía el reporte semanal los lunes.
  *
  * PUESTA EN MARCHA
- *   1) Rellenar los datos de AJUSTES (entre las comillas).
+ *   1) Comprobar los datos de AJUSTES.
  *   2) Elegir la función "instalar" arriba y pulsar Ejecutar. Autorizar.
  *   3) Implementar > Nueva implementación > Aplicación web
  *      (Ejecutar como: yo · Acceso: cualquier usuario) y copiar la URL.
  */
 const AJUSTES = {
-  PIN: "",            // 6 cifras o más. Es el que usará el equipo para entrar.
   AGORA_CLAVE: "",    // Clave (Api-key) de Ágora
   AGORA_URL: "",      // Dirección de Ágora, sin barra al final
   CORREOS: "mataro@tastypokebar.com"  // Separados por comas
@@ -46,11 +45,10 @@ const HOJAS = {
 
 function instalar() {
   const p = PropertiesService.getScriptProperties();
-  ["PIN", "AGORA_CLAVE", "AGORA_URL", "CORREOS"].forEach(function (k) {
+  ["AGORA_CLAVE", "AGORA_URL", "CORREOS"].forEach(function (k) {
     const v = String(AJUSTES[k] || "").trim();
     if (v) p.setProperty(k, k === "AGORA_URL" ? v.replace(/\/+$/, "") : v);
   });
-  if (!/^\d{6,}$/.test(p.getProperty("PIN") || "")) throw new Error("Falta el PIN en AJUSTES (6 cifras o más).");
 
   let ss = p.getProperty("HOJA_ID") ? SpreadsheetApp.openById(p.getProperty("HOJA_ID")) : null;
   if (!ss) {
@@ -100,13 +98,6 @@ function doGet() { return salida({ ok: true, app: "proteina" }); }
 function doPost(e) {
   let d;
   try { d = JSON.parse(e.postData.contents); } catch (x) { return salida({ ok: false, error: "Petición no válida" }); }
-  const cache = CacheService.getScriptCache();
-  const fallos = Number(cache.get("fallos") || 0);
-  if (fallos >= 15) return salida({ ok: false, codigo: "espera", error: "Demasiados intentos. Prueba en 10 minutos." });
-  if (!prop("PIN") || String(d.pin || "") !== prop("PIN")) {
-    cache.put("fallos", String(fallos + 1), 600);
-    return salida({ ok: false, codigo: "pin", error: "PIN incorrecto" });
-  }
   try {
     if (d.accion === "estado") return salida(estado(fechaValida(d.fecha)));
     if (d.accion === "semana") return salida({ ok: true, semana: calcularSemana(lunesDe(fechaValida(d.fecha))) });

@@ -7,5 +7,5 @@ App: https://francohack1.github.io/Inventario-Tasty-Poke-Mataro/proteina/
 
 **Cálculo:** consumo real = apertura + producción − merma − cierre. Diferencia = ventas − consumo real (negativa = falta producto).
 
-**No subir nunca a este repositorio** el PIN ni la clave de Ágora: van solo en el script de Google.
+**No subir nunca a este repositorio** la clave de Ágora: va solo en el script de Google.
 La URL del script se pone en `SERVIDOR`, dentro de `index.html`.

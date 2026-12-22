@@ -98,7 +98,6 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
   <h1>Control de proteína</h1><p>Tasty Poke Mataró</p>
   <form id="fEntrar">
     <div class="campo"><label for="eNombre">Tu nombre</label><input id="eNombre" autocomplete="given-name" maxlength="40" required></div>
-    <div class="campo" id="cPin"><label for="ePin">PIN del local</label><input id="ePin" class="num" type="password" inputmode="numeric" autocomplete="off"></div>
     <p class="error" id="eError" role="alert" style="margin:0 0 6px;color:var(--mal)"></p>
     <button class="btn" id="eBoton">Entrar</button>
   </form>
@@ -197,8 +196,8 @@ let tt;function tostar(t){$("tostada").textContent=t;$("tostada").classList.add(
 /* ── servidor ── */
 async function api(accion,extra){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),45000);
-  try{const r=await fetch(url(),{method:"POST",body:JSON.stringify({accion,pin:lee("pin",""),...extra}),signal:c.signal});
-    const j=await r.json();if(!j.ok){const e=new Error(j.error||"Error");e.servidor=true;e.codigo=j.codigo;throw e}return j}
+  try{const r=await fetch(url(),{method:"POST",body:JSON.stringify({accion,...extra}),signal:c.signal});
+    const j=await r.json();if(!j.ok){const e=new Error(j.error||"Error");e.servidor=true;throw e}return j}
   finally{clearTimeout(t)}}
 const cola=()=>lee("cola",[]);
 let enviando=false;
@@ -209,7 +208,7 @@ async function enviar(){
       if(x.ajuste)await api("tara",{id:x.ajuste,tara:x.tara,recipiente:x.recipiente,persona:x.persona,marca:x.marca});else await api("guardar",{registros:lote});
       pon("cola",cola().slice(lote.length));S.linea=true}
     S.error=""}
-  catch(e){if(e.codigo==="pin"){enviando=false;return salir("El PIN ha cambiado. Vuelve a entrar.")}S.linea=!!e.servidor;S.error=e.servidor?e.message:""}
+  catch(e){S.linea=!!e.servidor;S.error=e.servidor?e.message:""}
   finally{enviando=false;pintarRed()}}
 let turno=0;
 async function cargar(accion){
@@ -217,7 +216,7 @@ async function cargar(accion){
   const n=++turno,f=S.fecha;S.cargando=true;pintarRed();
   try{await enviar();const d=await api(accion||"estado",{fecha:f});if(n!==turno)return;
     S.datos=d;S.rec=d.recipientes;pon("rec",S.rec);pon("dia."+f,d);S.linea=true;S.error=""}
-  catch(e){if(n!==turno)return;if(e.codigo==="pin")return salir("PIN incorrecto");S.linea=!!e.servidor;S.error=e.servidor?e.message:"";if(!S.datos||S.datos.fecha!==f)S.datos=lee("dia."+f,null)}
+  catch(e){if(n!==turno)return;S.linea=!!e.servidor;S.error=e.servidor?e.message:"";if(!S.datos||S.datos.fecha!==f)S.datos=lee("dia."+f,null)}
   finally{if(n===turno){S.cargando=false;pintar()}}}
 async function cargarSemana(){if(prueba())return;const f=S.fecha;try{const r=await api("semana",{fecha:f});if(f===S.fecha){S.semana=r.semana;if(S.tab==="resumen")pintar()}}catch(e){}}
 
@@ -334,11 +333,9 @@ async function guardarRec(l){
   S.rec=l;pon("rec",l);$("rError").textContent="";pintarRec();return true}
 
 /* ── entrar y salir ── */
-function salir(msg){document.querySelectorAll("dialog[open]").forEach(d=>d.close());pon("pin","");$("app").hidden=true;$("entrar").hidden=false;$("eNombre").value=lee("nombre","");$("ePin").value="";$("cPin").hidden=prueba();$("eError").textContent=msg||""}
+function salir(msg){document.querySelectorAll("dialog[open]").forEach(d=>d.close());$("app").hidden=true;$("entrar").hidden=false;$("eNombre").value=lee("nombre","");$("eError").textContent=msg||""}
 function empezar(){$("entrar").hidden=true;$("app").hidden=false;S.fecha=jornada();const h=madrid().h;S.tab=h>=5&&h<13?"apertura":h>=21||h<5?"cierre":"dia";S.datos=lee("dia."+S.fecha,null);pintar();cargar()}
-$("fEntrar").onsubmit=async e=>{e.preventDefault();const n=$("eNombre").value.trim();if(!n){$("eError").textContent="Escribe tu nombre.";return}pon("nombre",n);if(prueba())return empezar();
-  pon("pin",$("ePin").value.trim());$("eBoton").disabled=true;$("eError").textContent="";
-  try{await api("estado",{fecha:jornada()});empezar()}catch(x){pon("pin","");$("eError").textContent=x.servidor?x.message:"No hay conexión con Google. Inténtalo de nuevo."}finally{$("eBoton").disabled=false}};
+$("fEntrar").onsubmit=e=>{e.preventDefault();const n=$("eNombre").value.trim();if(!n)return $("eError").textContent="Escribe tu nombre.";pon("nombre",n);empezar()};
 
 /* ── eventos ── */
 document.addEventListener("click",e=>{
@@ -364,13 +361,13 @@ $("bAjustes").onclick=()=>{pintarRec();$("dAjustes").showModal()};
 $("fRec").onsubmit=async e=>{e.preventDefault();const n=$("rNombre").value.trim(),p=leerPeso($("rPeso").value,"g");
   if(!n)return $("rError").textContent="Ponle un nombre.";if(typeof p!=="number"||p<=0||p>=20000)return $("rError").textContent=typeof p==="string"?p:"Escribe el peso en gramos.";
   if(await guardarRec([...S.rec,{id:uid(),nombre:n,peso:p}])){$("fRec").reset();$("rNombre").focus()}};
-$("fUrl").onsubmit=e=>{e.preventDefault();const u=$("uUrl").value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return $("uError").textContent="Tiene que empezar por https://script.google.com/ y terminar en /exec";pon("url",u);S.rec=[];S.datos=null;salir("Conectado. Entra con el PIN.")};
+$("fUrl").onsubmit=e=>{e.preventDefault();const u=$("uUrl").value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return $("uError").textContent="Tiene que empezar por https://script.google.com/ y terminar en /exec";pon("url",u);S.rec=[];S.datos=null;salir("Conectado con Google.")};
 $("bSalir").onclick=()=>salir();
 addEventListener("online",()=>{if(!$("app").hidden)cargar()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("app").hidden&&!document.querySelector("dialog[open]"))cargar()});
 setInterval(()=>{if(cola().length)enviar().then(()=>{if(!cola().length&&!$("dPeso").open)cargar()})},30000);
 if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
-if(lee("nombre","")&&(prueba()||lee("pin","")))empezar();else salir();
+if(lee("nombre",""))empezar();else salir();
 </script>
 </body>
 </html>
