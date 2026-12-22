@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D4E3F">
+<meta name="robots" content="noindex">
+<title>Control de proteína</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon-180.png"><link rel="apple-touch-icon" href="../icon-180.png">
+<style>
+:root{--fondo:#F3F6F4;--papel:#fff;--tinta:#16231E;--suave:#5A6B64;--linea:#DCE5E0;--verde:#1D4E3F;--verde2:#E3EEE9;--sobre:#fff;--mal:#B3261E;--malf:#FBEAE8;--ojo:#805300;--ojof:#FBF1DC;--bien:#1D6B4F;--pantalla:#12211C;--digito:#EAF6F0;--r:14px}
+@media (prefers-color-scheme:dark){:root{--fondo:#0F1714;--papel:#18231F;--tinta:#E8F0EC;--suave:#9DB0A8;--linea:#2B3A34;--verde:#7CC4A8;--verde2:#20342D;--sobre:#0F1F19;--mal:#FF9C92;--malf:#3A1F1C;--ojo:#F0C36B;--ojof:#362B14;--bien:#7CC4A8;--pantalla:#070D0B}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--verde);outline-offset:2px}
+.marco{max-width:620px;margin:0 auto;padding:0 16px}
+header{padding:calc(14px + env(safe-area-inset-top)) 0 6px}
+.fila{display:flex;align-items:center;gap:8px}
+h1{font-size:20px;margin:0;flex:1;letter-spacing:-.01em}
+.ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
+.ico svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ico:disabled{opacity:.25}
+.fecha{flex:1;text-align:center;font-weight:600}
+.red{font-size:13px;color:var(--suave);text-align:center;min-height:19px}
+.aviso{border-radius:var(--r);background:var(--ojof);color:var(--ojo);padding:12px 14px;font-size:15px;margin:8px 0}
+main{padding-bottom:110px}
+.intro{color:var(--suave);margin:12px 0 10px}
+.lista{background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);overflow:hidden}
+.item{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 14px;text-align:left;border-top:1px solid var(--linea)}
+.item:first-child{border-top:0}
+.punto{width:12px;height:12px;border-radius:50%;flex:none}
+.item .n{flex:1;min-width:0}.item b{font-weight:600;display:block}
+.item small{color:var(--suave);font-size:14px;display:block}
+.item small.ojo{color:var(--ojo)}
+.val{font-variant-numeric:tabular-nums;font-weight:700;font-size:18px;white-space:nowrap}
+.pesar{color:var(--verde);font-weight:600;border:1.5px solid var(--verde);border-radius:10px;padding:7px 14px}
+.seg{display:flex;background:var(--verde2);border-radius:12px;padding:4px;margin:12px 0}
+.seg button{flex:1;min-height:44px;border-radius:9px;font-weight:600;color:var(--suave)}
+.seg button.on{background:var(--papel);color:var(--tinta)}
+h2{font-size:16px;margin:22px 0 8px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--papel);border-top:1px solid var(--linea);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav .marco{display:flex;padding:0 6px}
+nav button{flex:1;min-height:62px;font-size:13px;font-weight:600;color:var(--suave);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px}
+nav button svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--verde)}
+.btn{display:block;width:100%;min-height:52px;border-radius:12px;font-weight:700;background:var(--verde);color:var(--sobre);text-align:center}
+.btn.sec{background:var(--verde2);color:var(--verde)}
+.btn.txt{background:none;color:var(--suave);font-weight:600}
+.btn:disabled{opacity:.45}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:620px;max-height:94dvh;background:var(--papel);color:var(--tinta);border-radius:20px 20px 0 0;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(8,18,14,.55)}
+.hoja{padding:10px 16px calc(18px + env(safe-area-inset-bottom))}
+.hoja h2{margin:0;font-size:19px;flex:1}
+.balanza{background:var(--pantalla);color:var(--digito);border-radius:16px;padding:14px 18px 12px;text-align:right;margin:8px 0 14px}
+.balanza .g{font-size:46px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.balanza .g i{font-style:normal;font-size:22px;opacity:.7;margin-left:6px;letter-spacing:0}
+.balanza .c{font-size:14px;opacity:.78;min-height:20px;font-variant-numeric:tabular-nums}
+label,.et{display:block;font-size:14px;font-weight:600;margin:0 0 6px;color:var(--suave)}
+.campo{margin-bottom:14px}
+input,select{width:100%;min-height:52px;border:1.5px solid var(--linea);border-radius:12px;padding:0 14px;background:var(--fondo)}
+input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.con{display:flex;gap:8px}.con input{flex:1;min-width:0}
+.un{display:flex;background:var(--verde2);border-radius:12px;padding:4px;flex:none}
+.un button{width:48px;border-radius:9px;font-weight:700;color:var(--suave)}
+.un button.on{background:var(--papel);color:var(--tinta)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:46px;padding:6px 14px;border-radius:12px;border:1.5px solid var(--linea);font-weight:600;text-align:left}
+.chip small{font-weight:500;color:var(--suave);margin-left:4px;font-size:14px}
+.chip.on{border-color:var(--verde);background:var(--verde2)}
+.error{color:var(--mal);font-weight:600;font-size:15px;min-height:22px;margin:0 0 6px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tarj{background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.tarj .fila b{flex:1;font-size:17px}
+.sello{font-size:14px;font-weight:700;padding:4px 10px;border-radius:8px;background:var(--verde2);color:var(--suave)}
+.sello.Falta,.sello.Revisar{background:var(--malf);color:var(--mal)}.sello.Sobra{background:var(--ojof);color:var(--ojo)}.sello.Cuadra{color:var(--bien)}
+.cuenta{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 12px;margin-top:10px;font-variant-numeric:tabular-nums}
+.cuenta span{font-size:13px;color:var(--suave)}.cuenta strong{font-size:18px;white-space:nowrap}
+.det{font-size:14px;color:var(--suave);margin:8px 0 0;font-variant-numeric:tabular-nums}
+.vacio{padding:18px 14px;color:var(--suave)}
+#entrar{max-width:420px;margin:0 auto;padding:14vh 20px 40px}
+#entrar h1{font-size:28px;margin-bottom:6px}#entrar p{color:var(--suave);margin:0 0 24px}
+#tostada{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--tinta);color:var(--fondo);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw;text-align:center}
+#tostada.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section id="entrar" hidden>
+  <h1>Control de proteína</h1><p>Tasty Poke Mataró</p>
+  <form id="fEntrar">
+    <div class="campo"><label for="eNombre">Tu nombre</label><input id="eNombre" autocomplete="given-name" maxlength="40" required></div>
+    <div class="campo" id="cPin"><label for="ePin">PIN del local</label><input id="ePin" class="num" type="password" inputmode="numeric" autocomplete="off"></div>
+    <p class="error" id="eError" role="alert" style="margin:0 0 6px;color:var(--mal)"></p>
+    <button class="btn" id="eBoton">Entrar</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <div class="marco">
+    <header>
+      <div class="fila"><h1 id="titulo"></h1><button class="ico" id="bAjustes" aria-label="Ajustes y recipientes"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
+      <div class="fila"><button class="ico" id="bAntes" aria-label="Día anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="fecha" id="fecha" aria-live="polite"></div><button class="ico" id="bDespues" aria-label="Día siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+      <div class="red" id="red" role="status"></div>
+    </header>
+    <main id="vista"></main>
+  </div>
+  <nav><div class="marco" id="nav"></div></nav>
+</div>
+
+<dialog id="dPeso" aria-labelledby="pTitulo"><form class="hoja" id="fPeso" novalidate>
+  <div class="fila"><h2 id="pTitulo"></h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="balanza" aria-live="polite"><div class="g" id="pNeto"></div><div class="c" id="pCuenta"></div></div>
+  <div class="campo"><label for="pBruto" id="pEtiq"></label><div class="con"><input id="pBruto" class="num" inputmode="decimal" autocomplete="off"><div class="un" id="pUn" role="group" aria-label="Unidad"><button type="button" data-u="g">g</button><button type="button" data-u="kg">kg</button></div></div></div>
+  <div class="campo" id="cRec"><div class="et">Recipiente</div><div class="chips" id="pRec"></div></div>
+  <div class="campo" id="cTara"><label for="pTara">Peso del recipiente vacío (g)</label><input id="pTara" class="num" inputmode="numeric" autocomplete="off"></div>
+  <div class="campo" id="cAntes"><label for="pAntes">Peso antes de limpiar, en g (opcional)</label><input id="pAntes" class="num" inputmode="numeric" autocomplete="off"></div>
+  <div class="campo" id="cMotivo"><div class="et">Motivo</div><div class="chips" id="pMotivo"></div></div>
+  <div class="campo" id="cNota"><label for="pNota">Nota (opcional)</label><input id="pNota" maxlength="200" autocomplete="off"></div>
+  <p class="error" id="pError" role="alert"></p>
+  <button class="btn" id="pGuardar">Guardar</button>
+  <div class="dos" id="pMas" style="margin-top:10px"><button type="button" class="btn sec" id="pOtro">Guardar y pesar otro</button><button type="button" class="btn sec" id="pCero">No queda (0 g)</button></div>
+  <div id="pHechos"></div>
+</form></dialog>
+
+<dialog id="dAjustes" aria-labelledby="aTitulo"><div class="hoja">
+  <div class="fila"><h2 id="aTitulo">Recipientes</h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="intro" style="margin-top:0">Pésalos vacíos. Si se pesan con tapa, incluye la tapa.</p>
+  <div class="lista" id="aLista"></div>
+  <form id="fRec" style="margin-top:14px"><div class="dos"><div class="campo"><label for="rNombre">Nombre</label><input id="rNombre" maxlength="60" autocomplete="off" placeholder="Cubeta grande"></div><div class="campo"><label for="rPeso">Peso (g)</label><input id="rPeso" class="num" inputmode="numeric" autocomplete="off"></div></div>
+  <p class="error" id="rError" role="alert"></p><button class="btn">Agregar recipiente</button></form>
+  <div id="aConex"><h2 style="margin-top:26px">Conexión con Google</h2><form id="fUrl"><div class="campo"><label for="uUrl">URL de la aplicación web</label><input id="uUrl" type="url" autocomplete="off" placeholder="https://script.google.com/…/exec"></div><p class="error" id="uError" role="alert"></p><button class="btn sec">Conectar</button></form></div>
+  <button class="btn txt" id="bSalir" style="margin-top:12px">Cambiar de persona</button>
+</div></dialog>
+<div id="tostada" role="status"></div>
+
+<script>
+"use strict";
+/* URL del script de Google. Al ponerla aquí, todos los dispositivos quedan conectados. */
+const SERVIDOR = "";
+
+const $=id=>document.getElementById(id);
+const PROD=[
+ {id:"salmon",nombre:"Salmón",unidad:"g",venta:true,limpieza:true,c:"#F07F5E"},{id:"atun",nombre:"Atún",unidad:"g",venta:true,limpieza:true,c:"#A3263B"},
+ {id:"pollo",nombre:"Pollo",unidad:"g",venta:true,c:"#D9A441"},{id:"heura",nombre:"Heura",unidad:"g",venta:true,c:"#8A5A3C"},
+ {id:"langostino",nombre:"Langostino",unidad:"g",venta:true,c:"#F2A7A0"},{id:"aguacate",nombre:"Aguacate",unidad:"g",c:"#7FA83B"},
+ {id:"mango",nombre:"Mango",unidad:"ud",c:"#F5B82E"},{id:"edamame",nombre:"Edamame",unidad:"ud",c:"#4F9D57"},{id:"wakame",nombre:"Wakame",unidad:"ud",c:"#1F6F63"}];
+const MOTIVOS=["Caducado","Mal estado","Error de pedido","Se cayó","Otro"];
+const TITULO={apertura:"Apertura",dia:"Durante el día",cierre:"Cierre",resumen:"Resumen"};
+const ICO={apertura:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',dia:'<path d="M12 5v14M5 12h14"/>',cierre:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',resumen:'<path d="M5 20v-7M12 20V5M19 20v-10"/>'};
+
+/* ── memoria del dispositivo ── */
+const mem={};
+function lee(k,def){try{const v=localStorage.getItem("prot."+k);return v==null?(k in mem?mem[k]:def):JSON.parse(v)}catch(e){return k in mem?mem[k]:def}}
+function pon(k,v){mem[k]=v;try{localStorage.setItem("prot."+k,JSON.stringify(v))}catch(e){}}
+const url=()=>SERVIDOR||lee("url","");
+const prueba=()=>!url();
+
+let S={tab:"",sub:"produccion",fecha:"",datos:null,semana:null,rec:lee("rec",[]),linea:true,cargando:false,error:""};
+
+/* ── utilidades ── */
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const miles=n=>Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+$)/g,".");
+const g=n=>n==null?"—":(n<0?"−":"")+miles(n)+"\u00a0g";
+const gs=n=>n==null?"—":(n>0?"+":"")+g(n);
+const pct=n=>n==null?"":" ("+(n>0?"+":n<0?"−":"")+String(Math.abs(n)).replace(".",",")+"\u00a0%)";
+const uid=()=>Date.now().toString(36)+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,"0")).join("");
+function madrid(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return{f:`${p.year}-${p.month}-${p.day}`,h:+p.hour,hm:`${p.hour}:${p.minute}`}}
+function mas(f,n){const p=f.split("-");return new Date(Date.UTC(+p[0],p[1]-1,+p[2]+n)).toISOString().slice(0,10)}
+/* Hasta las 5 de la mañana sigue contando como el día anterior */
+function jornada(){const m=madrid();return m.h<5?mas(m.f,-1):m.f}
+function nombreFecha(f){const j=jornada(),t=new Intl.DateTimeFormat("es-ES",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(f+"T00:00:00Z"));return f===j?"Hoy, "+t:f===mas(j,-1)?"Ayer, "+t:t[0].toUpperCase()+t.slice(1)}
+/* Lee "1850", "1.850", "1,85"… según la unidad elegida. Devuelve gramos, null si está vacío o un texto de error. */
+function leerPeso(txt,u){
+  let t=String(txt).replace(/\s/g,"");if(!t)return null;
+  if(!/^[\d.,]+$/.test(t))return"Escribe solo números";
+  if(u==="kg"){if((t.match(/[.,]/g)||[]).length>1)return"Revisa el número";const n=Number(t.replace(",","."));return isFinite(n)?Math.round(n*1000):"Revisa el número"}
+  if(/^\d{1,3}\.\d{3}$/.test(t))t=t.replace(".","");
+  if(/[.,]/.test(t))return"Parece un peso en kilos. Cambia la unidad a kg.";
+  return Number(t)}
+let tt;function tostar(t){$("tostada").textContent=t;$("tostada").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("tostada").classList.remove("on"),2200)}
+
+/* ── servidor ── */
+async function api(accion,extra){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),45000);
+  try{const r=await fetch(url(),{method:"POST",body:JSON.stringify({accion,pin:lee("pin",""),...extra}),signal:c.signal});
+    const j=await r.json();if(!j.ok){const e=new Error(j.error||"Error");e.servidor=true;e.codigo=j.codigo;throw e}return j}
+  finally{clearTimeout(t)}}
+const cola=()=>lee("cola",[]);
+let enviando=false;
+async function enviar(){
+  if(prueba()||enviando)return;enviando=true;
+  try{while(cola().length){
+      const x=cola()[0],lote=x.anular?[x]:cola().filter((y,i,a)=>!y.anular&&!a.slice(0,i).some(z=>z.anular)).slice(0,50);
+      if(x.anular)await api("anular",{id:x.anular,persona:x.persona});else await api("guardar",{registros:lote});
+      const ids=new Set(lote.map(y=>y.anular||y.id)),an=!!x.anular;pon("cola",cola().filter(y=>!(!!y.anular===an&&ids.has(y.anular||y.id))));S.linea=true}
+    S.error=""}
+  catch(e){if(e.codigo==="pin"){enviando=false;return salir("El PIN ha cambiado. Vuelve a entrar.")}S.linea=!!e.servidor;S.error=e.servidor?e.message:""}
+  finally{enviando=false;pintarRed()}}
+let turno=0;
+async function cargar(accion){
+  if(prueba()){pintar();return}
+  const n=++turno,f=S.fecha;S.cargando=true;pintarRed();
+  try{await enviar();const d=await api(accion||"estado",{fecha:f});if(n!==turno)return;
+    S.datos=d;S.rec=d.recipientes;pon("rec",S.rec);pon("dia."+f,d);S.linea=true;S.error=""}
+  catch(e){if(n!==turno)return;if(e.codigo==="pin")return salir("PIN incorrecto");S.linea=!!e.servidor;S.error=e.servidor?e.message:"";if(!S.datos||S.datos.fecha!==f)S.datos=lee("dia."+f,null)}
+  finally{if(n===turno){S.cargando=false;pintar()}}}
+async function cargarSemana(){if(prueba())return;const f=S.fecha;try{const r=await api("semana",{fecha:f});if(f===S.fecha){S.semana=r.semana;if(S.tab==="resumen")pintar()}}catch(e){}}
+
+/* ── registros del día (guardados + pendientes) ── */
+function regs(){
+  if(prueba())return lee("prueba",[]).filter(r=>r.fecha===S.fecha);
+  const base=S.datos&&S.datos.fecha===S.fecha?S.datos.registros:[],c=cola(),an=new Set(c.filter(x=>x.anular).map(x=>x.anular)),ya=new Set(base.map(r=>r.id));
+  return[...base,...c.filter(x=>!x.anular&&x.fecha===S.fecha&&!ya.has(x.id))].filter(r=>!an.has(r.id))}
+const de=(tipo,id)=>regs().filter(r=>r.tipo===tipo&&r.producto===id);
+const suma=l=>l.reduce((a,r)=>a+Number(r.neto),0);
+function agregar(r){if(prueba()){pon("prueba",[...lee("prueba",[]),r])}else{pon("cola",[...cola(),r]);sincro()}}
+function quitar(id){
+  if(prueba())pon("prueba",lee("prueba",[]).filter(r=>r.id!==id));
+  else{pon("cola",[...cola(),{anular:id,persona:lee("nombre","")}]);sincro()}
+  pintar()}
+let ts;function sincro(){pintarRed();clearTimeout(ts);ts=setTimeout(()=>cargar(),700)}
+
+/* ── pintar ── */
+function pintarRed(){const n=cola().length;$("red").textContent=prueba()?"":S.error?S.error:!S.linea?(n?`Sin conexión. ${n} sin enviar, guardados en este dispositivo`:"Sin conexión"):n?"Guardando…":S.cargando?"Actualizando…":""}
+const punto=p=>`<span class="punto" style="background:${p.c}"></span>`;
+function pintar(){
+  $("titulo").textContent=TITULO[S.tab];$("fecha").textContent=nombreFecha(S.fecha);$("bDespues").disabled=S.fecha>=jornada();
+  $("nav").innerHTML=Object.keys(TITULO).map(t=>`<button data-tab="${t}" class="${t===S.tab?"on":""}" ${t===S.tab?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[t]}</svg>${t==="dia"?"Producción":TITULO[t]}</button>`).join("");
+  const av=prueba()?'<div class="aviso">Modo de prueba: lo que cargues queda solo en este dispositivo y no va al Excel.</div>':"";
+  $("vista").innerHTML=av+(S.tab==="resumen"?vResumen():S.tab==="dia"?vDia():vPesar(S.tab));pintarRed()}
+function vPesar(tipo){
+  const ps=PROD.filter(p=>p.unidad==="g"),hechos=ps.filter(p=>de(tipo,p.id).length).length;
+  const t=hechos===ps.length?"Todo pesado. Puedes tocar un producto para corregirlo.":tipo==="apertura"?"Pesa lo que ya está cortado o abierto, en barra y en nevera, antes de empezar a servir.":"Pesa lo que queda cortado o abierto, en barra y en nevera, después del último pedido.";
+  return`<p class="intro">${t} <b>${hechos} de ${ps.length}</b></p><div class="lista">`+ps.map(p=>{
+    const l=de(tipo,p.id),x=S.datos&&S.datos.fecha===S.fecha&&S.datos.dia.find(d=>d.id===p.id);let s=l.length>1?`${l.length} recipientes`:l.length?esc(l[0].recipiente||""):"",o="";
+    if(tipo==="apertura"&&l.length&&x&&x.noche!=null&&Math.abs(x.noche)>100){s=`${g(Math.abs(x.noche))} ${x.noche<0?"menos":"más"} que el cierre anterior. Vuelve a pesar para confirmar.`;o=" ojo"}
+    return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${p.nombre}</b>${s?`<small class="${o}">${s}</small>`:""}</span>${l.length?`<span class="val">${g(suma(l))}</span>`:'<span class="pesar">Pesar</span>'}</button>`}).join("")+"</div>"}
+function vDia(){
+  const pr=S.sub==="produccion",ps=PROD.filter(p=>pr||p.unidad==="g"),l=regs().filter(r=>r.tipo===S.sub).sort((a,b)=>b.hora.localeCompare(a.hora));
+  return`<div class="seg" role="group" aria-label="Tipo"><button data-sub="produccion" class="${pr?"on":""}" aria-pressed="${pr}">Producción</button><button data-sub="merma" class="${pr?"":"on"}" aria-pressed="${!pr}">Merma</button></div>
+  <p class="intro">${pr?"Cada vez que cortes o abras producto, pésalo ya limpio y anótalo aquí.":"Lo que se tira ya cortado o abierto. Los restos de limpiar el pescado no van aquí: anota el peso antes de limpiar en Producción."}</p>
+  <div class="lista">${ps.map(p=>{const t=de(S.sub,p.id);return`<button class="item" data-pesar="${p.id}" data-tipo="${S.sub}">${punto(p)}<span class="n"><b>${p.nombre}</b></span>${t.length?`<span class="val">${p.unidad==="g"?g(suma(t)):suma(t)+" ud"}</span>`:""}<span class="pesar">Anotar</span></button>`}).join("")}</div>
+  <h2>Anotado este día</h2>${tablaRegs(l,"Todavía no hay nada anotado.")}`}
+function tablaRegs(l,vacio){return`<div class="lista">`+(l.length?l.map(r=>{const p=PROD.find(x=>x.id===r.producto)||{nombre:r.producto,c:"#888",unidad:"g"};
+  return`<div class="item">${punto(p)}<span class="n"><b>${p.nombre}</b><small>${esc([r.hora,r.persona,r.motivo,r.recipiente].filter(Boolean).join(", "))}</small></span><span class="val">${p.unidad==="g"?g(r.neto):r.neto+" ud"}</span><button type="button" class="ico" data-borrar="${esc(r.id)}" aria-label="Borrar ${esc(p.nombre)} de las ${esc(r.hora)}"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`}).join(""):`<p class="vacio" style="margin:0">${vacio}</p>`)+"</div>"}
+function sello(e){return`<span class="sello ${esc(e.split(" ")[0])}">${esc(e)}</span>`}
+function fichaDia(p){
+  const a=de("apertura",p.id),c=de("cierre",p.id),x=!prueba()&&S.datos&&S.datos.fecha===S.fecha?S.datos.dia.find(d=>d.id===p.id):null;
+  const o=x||{apertura:a.length?suma(a):null,cierre:c.length?suma(c):null,produccion:suma(de("produccion",p.id)),merma:suma(de("merma",p.id)),teorico:null,dif:null,pct:null};
+  if(!x){o.real=o.apertura!=null&&o.cierre!=null?o.apertura+o.produccion-o.merma-o.cierre:null;o.estado=o.real==null?(o.apertura==null&&o.cierre==null?"Sin pesar":o.apertura==null?"Apertura pendiente":"Cierre pendiente"):o.real<0?"Revisar pesajes":"Solo consumo"}
+  if(o.estado==="Sin pesar"&&!o.produccion&&!o.merma)return{sin:p.nombre};
+  return{h:`<div class="tarj"><div class="fila">${punto(p)}<b>${p.nombre}</b>${sello(o.estado)}</div><div class="cuenta"><span>Consumo real</span><span>Según ventas</span><span>Diferencia</span><strong>${g(o.real)}</strong><strong>${p.venta?g(o.teorico):"—"}</strong><strong>${gs(o.dif)}</strong></div>
+  <p class="det">${o.apertura==null?"Apertura sin pesar":g(o.apertura)+" apertura"} + ${g(o.produccion)} producción − ${g(o.merma)} merma − ${o.cierre==null?"cierre sin pesar":g(o.cierre)+" cierre"}${o.pct!=null?`. Diferencia del ${pct(o.pct).slice(2,-1)}`:""}${o.origen==="Apertura del día siguiente"?". El cierre no se pesó: se usa la apertura del día siguiente":""}${o.limpieza!=null?`. Pierde un ${String(o.limpieza).replace(".",",")} % al limpiarlo`:""}</p></div>`}}
+function vResumen(){
+  const f=PROD.filter(p=>p.unidad==="g").map(fichaDia),sin=f.filter(x=>x.sin).map(x=>x.sin.toLowerCase()),v=S.datos&&S.datos.fecha===S.fecha?S.datos:null;
+  let h=`<p class="intro">Si la diferencia es negativa, se gastó más de lo que explican las ventas.</p>`+f.map(x=>x.h||"").join("");
+  if(sin.length)h+=`<p class="intro">Sin pesar: ${sin.join(", ")}.</p>`;
+  if(!prueba()){h+=`<button class="btn sec" data-ventas ${S.cargando?"disabled":""}>${S.cargando?"Actualizando…":"Actualizar ventas de Ágora"}</button><p class="intro" style="text-align:center">${v&&v.ventasHora?"Ventas leídas el "+v.ventasHora.slice(8,10)+"/"+v.ventasHora.slice(5,7)+" a las "+v.ventasHora.slice(11):"Todavía no se han leído las ventas de este día"}</p>`;
+    if(v&&v.sinReconocer)h+=`<div class="aviso">Platos de Ágora que la app no reconoce: ${esc(v.sinReconocer)}</div>`}
+  const s=S.semana;if(s){h+=`<h2>Semana del ${s.lunes.slice(8)}/${s.lunes.slice(5,7)} al ${s.domingo.slice(8)}/${s.domingo.slice(5,7)}</h2><div class="lista">`+s.productos.filter(p=>p.venta).map(p=>{const q=PROD.find(x=>x.id===p.id);return`<div class="item">${punto(q)}<span class="n"><b>${p.nombre}</b><small>${p.dias} ${p.dias===1?"día completo":"días completos"}${p.dif!=null?`, ${gs(p.dif)}${pct(p.pct)}`:""}</small></span>${sello(p.estado)}</div>`}).join("")+"</div>"}
+  return h}
+
+/* ── pesar ── */
+let W=null;
+function abrirPeso(id,tipo){
+  const p=PROD.find(x=>x.id===id),uds=p.unidad==="ud",ult=lee("ult."+id,"");
+  W={p,tipo,u:lee("u","g"),rec:uds||!S.rec.some(r=>r.id===ult)?(uds?"no":ult==="no"?"no":""):ult,motivo:""};
+  $("pTitulo").textContent=`${p.nombre}: ${tipo==="produccion"?"producción":tipo}`;
+  $("pEtiq").textContent=uds?"Unidades abiertas":"Peso en la balanza";$("pUn").hidden=uds;$("cRec").hidden=uds;
+  $("cAntes").hidden=!(tipo==="produccion"&&p.limpieza);$("cMotivo").hidden=tipo!=="merma";$("cNota").hidden=tipo!=="merma"&&tipo!=="produccion";
+  $("pMas").hidden=!(tipo==="apertura"||tipo==="cierre");$("pCero").textContent=tipo==="apertura"?"No hay (0 g)":"No queda (0 g)";
+  limpiar();if(!$("dPeso").open)$("dPeso").showModal();$("dPeso").scrollTop=0;$("pBruto").focus()}
+function limpiar(){["pBruto","pTara","pAntes","pNota"].forEach(i=>$(i).value="");W.motivo="";$("pError").textContent="";pintarPeso()}
+function tara(){if(W.rec==="no")return 0;if(W.rec==="mano")return leerPeso($("pTara").value,"g");const r=S.rec.find(x=>x.id===W.rec);return r?r.peso:null}
+function pintarPeso(){
+  const uds=W.p.unidad==="ud",b=leerPeso($("pBruto").value,uds?"g":W.u),t=uds?0:tara(),n=typeof b==="number"?b-(typeof t==="number"?t:0):null;
+  $("pNeto").innerHTML=(n==null?"0":(n<0?"−":"")+miles(n))+`<i>${uds?"ud":"g"}</i>`;
+  $("pCuenta").textContent=uds?"":typeof b!=="number"?"Peso sin recipiente":typeof t!=="number"?"Falta elegir el recipiente":t?`${miles(b)} en balanza − ${miles(t)} recipiente`:"Sin recipiente";
+  document.querySelectorAll("#pUn button").forEach(x=>{x.classList.toggle("on",x.dataset.u===W.u);x.setAttribute("aria-pressed",x.dataset.u===W.u)});
+  $("cTara").hidden=uds||W.rec!=="mano";
+  const ch=(k,v,txt)=>`<button type="button" class="chip ${k===v?"on":""}" aria-pressed="${k===v}" data-v="${esc(k)}">${txt}</button>`;
+  $("pRec").innerHTML=S.rec.map(r=>ch(r.id,W.rec,`${esc(r.nombre)} <small>${miles(r.peso)} g</small>`)).join("")+ch("mano",W.rec,"Escribir peso")+ch("no",W.rec,"Sin recipiente");
+  $("pMotivo").innerHTML=MOTIVOS.map(m=>ch(m,W.motivo,m)).join("");
+  const l=de(W.tipo,W.p.id);$("pHechos").innerHTML=l.length?`<h2 style="font-size:16px;margin:20px 0 8px">Ya anotado: ${uds?suma(l)+" ud":g(suma(l))}</h2>`+tablaRegs(l,""):""}
+function guardarPeso(cero){
+  const uds=W.p.unidad==="ud",er=t=>{$("pError").textContent=t;$("pError").scrollIntoView({block:"nearest"});return false};
+  let b=cero?0:leerPeso($("pBruto").value,uds?"g":W.u),t=cero||uds?0:tara(),an=null;
+  if(typeof b==="string")return er(b);if(b==null)return er(uds?"Escribe cuántas unidades.":"Escribe el peso de la balanza.");
+  if(typeof t==="string")return er("Peso del recipiente: "+t);if(t==null)return er(W.rec==="mano"?"Escribe el peso del recipiente vacío.":"Elige el recipiente, o «Sin recipiente».");
+  if(b-t<0)return er("El recipiente pesa más que el total. Revisa el peso o el recipiente.");
+  if(!cero&&b-t===0)return er("El resultado es 0.");
+  if(cero&&de(W.tipo,W.p.id).length)return er("Ya hay peso anotado. Bórralo primero si no hay producto.");
+  if(!uds&&b-t>20000&&W.grande!==b){W.grande=b;return er(`Son ${miles(b-t)} g. Si es correcto, pulsa Guardar otra vez.`)}
+  if(uds&&b>50)return er("Son demasiadas unidades. Revisa el número.");
+  if(!$("cAntes").hidden){an=leerPeso($("pAntes").value,"g");if(typeof an==="string")return er("Peso antes de limpiar: "+an);if(an!=null&&an<b-t)return er("Antes de limpiar tiene que pesar más que ya limpio.")}
+  if(W.tipo==="merma"&&!W.motivo)return er("Elige el motivo.");
+  const r=S.rec.find(x=>x.id===W.rec);
+  agregar({id:uid(),fecha:S.fecha,hora:madrid().hm,persona:lee("nombre",""),tipo:W.tipo,producto:W.p.id,unidad:W.p.unidad,bruto:b,recipiente:cero||uds?"":r?r.nombre:W.rec==="mano"?"Escrito a mano":"Sin recipiente",tara:t,neto:b-t,antes:an,motivo:W.motivo,nota:$("pNota").value.trim()});
+  if(!cero&&!uds){pon("ult."+W.p.id,W.rec);pon("u",W.u)}
+  tostar(`${W.p.nombre}: ${uds?b+" ud":g(b-t)}`);pintar();return true}
+
+/* ── recipientes y ajustes ── */
+function pintarRec(){$("aLista").innerHTML=S.rec.length?S.rec.map(r=>`<div class="item"><span class="n"><b>${esc(r.nombre)}</b></span><span class="val">${miles(r.peso)} g</span><button type="button" class="ico" data-qrec="${esc(r.id)}" aria-label="Quitar ${esc(r.nombre)}"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join(""):'<p class="vacio" style="margin:0">Todavía no hay recipientes. Agrega el primero abajo.</p>';$("aConex").hidden=!!SERVIDOR;$("uUrl").value=lee("url","")}
+async function guardarRec(l){
+  if(!prueba()){try{l=(await api("recipientes",{lista:l})).recipientes}catch(e){$("rError").textContent=e.servidor?e.message:"Hace falta conexión para cambiar los recipientes.";return false}}
+  S.rec=l;pon("rec",l);$("rError").textContent="";pintarRec();return true}
+
+/* ── entrar y salir ── */
+function salir(msg){document.querySelectorAll("dialog[open]").forEach(d=>d.close());pon("pin","");$("app").hidden=true;$("entrar").hidden=false;$("eNombre").value=lee("nombre","");$("ePin").value="";$("cPin").hidden=prueba();$("eError").textContent=msg||""}
+function empezar(){$("entrar").hidden=true;$("app").hidden=false;S.fecha=jornada();const h=madrid().h;S.tab=h>=5&&h<13?"apertura":h>=21||h<5?"cierre":"dia";S.datos=lee("dia."+S.fecha,null);pintar();cargar()}
+$("fEntrar").onsubmit=async e=>{e.preventDefault();const n=$("eNombre").value.trim();if(!n){$("eError").textContent="Escribe tu nombre.";return}pon("nombre",n);if(prueba())return empezar();
+  pon("pin",$("ePin").value.trim());$("eBoton").disabled=true;$("eError").textContent="";
+  try{await api("estado",{fecha:jornada()});empezar()}catch(x){pon("pin","");$("eError").textContent=x.servidor?x.message:"No hay conexión con Google. Inténtalo de nuevo."}finally{$("eBoton").disabled=false}};
+
+/* ── eventos ── */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if("cerrar"in d)b.closest("dialog").close();
+  else if(d.tab){S.tab=d.tab;pintar();scrollTo(0,0);if(d.tab==="resumen"){const v=S.fecha===jornada()&&regs().some(r=>r.tipo==="cierre");(v?cargar("ventas"):Promise.resolve()).then(cargarSemana)}}
+  else if(d.sub){S.sub=d.sub;pintar()}
+  else if(d.pesar)abrirPeso(d.pesar,d.tipo);
+  else if("ventas"in d)cargar("ventas").then(cargarSemana);
+  else if(d.borrar){if(b.classList.contains("seguro")){quitar(d.borrar);if($("dPeso").open)pintarPeso();tostar("Borrado")}else{b.classList.add("seguro");b.style.width="auto";b.innerHTML='<span style="color:var(--mal);font-weight:700">¿Borrar?</span>'}}
+  else if(d.qrec)guardarRec(S.rec.filter(r=>r.id!==d.qrec));
+  else if(b.parentElement.id==="pUn"){W.u=d.u;pintarPeso()}
+  else if(b.parentElement.id==="pRec"){W.rec=d.v;pintarPeso();if(d.v==="mano")$("pTara").focus()}
+  else if(b.parentElement.id==="pMotivo"){W.motivo=d.v;pintarPeso()}});
+["pBruto","pTara"].forEach(i=>$(i).oninput=()=>{$("pError").textContent="";pintarPeso()});
+$("fPeso").onsubmit=e=>{e.preventDefault();if(guardarPeso())$("dPeso").close()};
+$("pOtro").onclick=()=>{if(guardarPeso()){limpiar();$("pBruto").focus()}};
+$("pCero").onclick=()=>{if(guardarPeso(true))$("dPeso").close()};
+$("bAntes").onclick=()=>ir(-1);$("bDespues").onclick=()=>ir(1);
+function ir(n){const f=mas(S.fecha,n);if(f>jornada())return;S.fecha=f;S.semana=null;S.datos=lee("dia."+f,null);pintar();cargar();if(S.tab==="resumen")cargarSemana()}
+$("bAjustes").onclick=()=>{pintarRec();$("dAjustes").showModal()};
+$("fRec").onsubmit=async e=>{e.preventDefault();const n=$("rNombre").value.trim(),p=leerPeso($("rPeso").value,"g");
+  if(!n)return $("rError").textContent="Ponle un nombre.";if(typeof p!=="number"||p<=0||p>=20000)return $("rError").textContent=typeof p==="string"?p:"Escribe el peso en gramos.";
+  if(await guardarRec([...S.rec,{id:uid(),nombre:n,peso:p}])){$("fRec").reset();$("rNombre").focus()}};
+$("fUrl").onsubmit=e=>{e.preventDefault();const u=$("uUrl").value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return $("uError").textContent="Tiene que empezar por https://script.google.com/ y terminar en /exec";pon("url",u);S.rec=[];S.datos=null;salir("Conectado. Entra con el PIN.")};
+$("bSalir").onclick=()=>salir();
+addEventListener("online",()=>{if(!$("app").hidden)cargar()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("app").hidden&&!$("dPeso").open)cargar()});
+setInterval(()=>{if(cola().length)enviar().then(()=>{if(!cola().length&&!$("dPeso").open)cargar()})},30000);
+if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(lee("nombre","")&&(prueba()||lee("pin","")))empezar();else salir();
+</script>
+</body>
+</html>

@@ -1,0 +1,461 @@
+/**
+ * Control diario de proteína — Tasty Poke Mataró
+ * Guarda los pesajes en una hoja de Google, lee las ventas de Ágora,
+ * calcula la desviación y envía el reporte semanal los lunes.
+ *
+ * PUESTA EN MARCHA
+ *   1) Rellenar los datos de AJUSTES (entre las comillas).
+ *   2) Elegir la función "instalar" arriba y pulsar Ejecutar. Autorizar.
+ *   3) Implementar > Nueva implementación > Aplicación web
+ *      (Ejecutar como: yo · Acceso: cualquier usuario) y copiar la URL.
+ */
+const AJUSTES = {
+  PIN: "",            // 6 cifras o más. Es el que usará el equipo para entrar.
+  AGORA_CLAVE: "",    // Clave (Api-key) de Ágora
+  AGORA_URL: "",      // Dirección de Ágora, sin barra al final
+  CORREOS: "mataro@tastypokebar.com"  // Separados por comas
+};
+
+const ZONA = "Europe/Madrid";
+const AVISO_PCT = 5;      // Aviso si la desviación pasa de este %
+const AVISO_GRAMOS = 100; // ...y además de estos gramos (evita avisos por ruido de balanza)
+
+// venta:true = se compara con Ágora. El aguacate todavía no (falta la lista de recetas que lo llevan).
+const PRODUCTOS = [
+  { id: "salmon", nombre: "Salmón", unidad: "g", venta: true, limpieza: true },
+  { id: "atun", nombre: "Atún", unidad: "g", venta: true, limpieza: true },
+  { id: "pollo", nombre: "Pollo", unidad: "g", venta: true },
+  { id: "heura", nombre: "Heura", unidad: "g", venta: true },
+  { id: "langostino", nombre: "Langostino", unidad: "g", venta: true },
+  { id: "aguacate", nombre: "Aguacate", unidad: "g", venta: false },
+  { id: "mango", nombre: "Mango", unidad: "ud", venta: false },
+  { id: "edamame", nombre: "Edamame", unidad: "ud", venta: false },
+  { id: "wakame", nombre: "Wakame", unidad: "ud", venta: false }
+];
+const TIPOS = ["apertura", "produccion", "merma", "cierre"];
+
+const HOJAS = {
+  Registros: ["ID", "Fecha", "Hora", "Persona", "Tipo", "Producto", "Unidad", "Peso con recipiente", "Recipiente", "Peso recipiente", "Neto", "Peso antes de limpiar", "Motivo", "Nota", "Anulado por"],
+  Diario: ["Clave", "Fecha", "Producto", "Apertura (g)", "Producción (g)", "Merma (g)", "Cierre (g)", "Consumo real (g)", "Ventas Ágora (g)", "Diferencia (g)", "Diferencia (%)", "Cambio en la noche (g)", "Pérdida al limpiar (%)", "Origen del cierre", "Estado"],
+  Semanal: ["Clave", "Semana desde", "Producto", "Días completos", "Consumo real (g)", "Ventas Ágora (g)", "Diferencia (g)", "Diferencia (%)", "Merma (g)", "Estado"],
+  Ventas: ["Clave", "Fecha", "Producto", "Gramos", "Raciones", "Actualizado", "Sin reconocer"],
+  Recipientes: ["ID", "Nombre", "Peso (g)"]
+};
+
+/* ───────────── Instalación ───────────── */
+
+function instalar() {
+  const p = PropertiesService.getScriptProperties();
+  ["PIN", "AGORA_CLAVE", "AGORA_URL", "CORREOS"].forEach(function (k) {
+    const v = String(AJUSTES[k] || "").trim();
+    if (v) p.setProperty(k, k === "AGORA_URL" ? v.replace(/\/+$/, "") : v);
+  });
+  if (!/^\d{6,}$/.test(p.getProperty("PIN") || "")) throw new Error("Falta el PIN en AJUSTES (6 cifras o más).");
+
+  let ss = p.getProperty("HOJA_ID") ? SpreadsheetApp.openById(p.getProperty("HOJA_ID")) : null;
+  if (!ss) {
+    ss = SpreadsheetApp.create("Control de proteína — Tasty Poke Mataró");
+    p.setProperty("HOJA_ID", ss.getId());
+  }
+  ss.setSpreadsheetTimeZone(ZONA);
+  Object.keys(HOJAS).forEach(function (n) {
+    let h = ss.getSheetByName(n);
+    if (h) return;
+    h = ss.insertSheet(n);
+    const cab = HOJAS[n];
+    h.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight("bold").setBackground("#1D4E3F").setFontColor("#FFFFFF");
+    h.setFrozenRows(1);
+    // Texto en claves, fechas y horas para que Google no las convierta
+    cab.forEach(function (c, i) {
+      if (/^(ID|Clave|Fecha|Hora|Semana desde|Actualizado)$/.test(c)) h.getRange(1, i + 1, h.getMaxRows(), 1).setNumberFormat("@");
+    });
+    if (cab[0] === "ID" && n === "Registros" || cab[0] === "Clave") h.hideColumns(1);
+  });
+  ["Hoja 1", "Hoja1", "Sheet1"].forEach(function (n) { const h = ss.getSheetByName(n); if (h) ss.deleteSheet(h); });
+
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (["tareaDiaria", "reporteSemanal"].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger("tareaDiaria").timeBased().everyDays(1).atHour(11).inTimezone(ZONA).create();
+  ScriptApp.newTrigger("reporteSemanal").timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(12).inTimezone(ZONA).create();
+
+  Logger.log("Hoja: " + ss.getUrl());
+  probarAgora();
+}
+
+/** Comprueba que Google puede leer las ventas de ayer en Ágora. */
+function probarAgora() {
+  try {
+    const f = sumarDias(hoy(), -1), v = pedirVentas(f);
+    Logger.log("ÁGORA OK. Ventas del " + f + " en gramos: " + JSON.stringify(v.gramos));
+  } catch (e) {
+    Logger.log("ÁGORA NO RESPONDE: " + e.message + ". El pesaje y la hoja funcionan igual.");
+  }
+}
+
+/* ───────────── Entrada de la app ───────────── */
+
+function doGet() { return salida({ ok: true, app: "proteina" }); }
+
+function doPost(e) {
+  let d;
+  try { d = JSON.parse(e.postData.contents); } catch (x) { return salida({ ok: false, error: "Petición no válida" }); }
+  const cache = CacheService.getScriptCache();
+  const fallos = Number(cache.get("fallos") || 0);
+  if (fallos >= 15) return salida({ ok: false, codigo: "espera", error: "Demasiados intentos. Prueba en 10 minutos." });
+  if (String(d.pin || "") !== prop("PIN")) {
+    cache.put("fallos", String(fallos + 1), 600);
+    return salida({ ok: false, codigo: "pin", error: "PIN incorrecto" });
+  }
+  try {
+    if (d.accion === "estado") return salida(estado(fechaValida(d.fecha)));
+    if (d.accion === "semana") return salida({ ok: true, semana: calcularSemana(lunesDe(fechaValida(d.fecha))) });
+    if (d.accion === "ventas") {
+      const f = fechaValida(d.fecha);
+      actualizarVentas(f); conBloqueo(function () { recalcular(f); });
+      return salida(estado(f));
+    }
+    if (d.accion === "guardar") { conBloqueo(function () { guardar(d.registros || []); }); return salida({ ok: true }); }
+    if (d.accion === "anular") { conBloqueo(function () { anular(String(d.id), limpio(d.persona, 40)); }); return salida({ ok: true }); }
+    if (d.accion === "recipientes") { conBloqueo(function () { guardarRecipientes(d.lista || []); }); return salida({ ok: true, recipientes: leerRecipientes() }); }
+    return salida({ ok: false, error: "Acción desconocida" });
+  } catch (x) {
+    return salida({ ok: false, error: x.message });
+  }
+}
+
+function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function prop(k) { return PropertiesService.getScriptProperties().getProperty(k) || ""; }
+function conBloqueo(fn) {
+  const l = LockService.getScriptLock(); l.waitLock(20000);
+  try { fn(); SpreadsheetApp.flush(); } finally { l.releaseLock(); }
+}
+
+/* ───────────── Datos en la hoja ───────────── */
+
+function hoja(n) { return SpreadsheetApp.openById(prop("HOJA_ID")).getSheetByName(n); }
+function filas(n) {
+  const h = hoja(n), u = h.getLastRow();
+  return u < 2 ? [] : h.getRange(2, 1, u - 1, HOJAS[n].length).getValues();
+}
+function texto(v, formato) { return v instanceof Date ? Utilities.formatDate(v, ZONA, formato || "yyyy-MM-dd") : String(v); }
+function limpio(v, max) {
+  const s = String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max || 120);
+  return /^[=+\-@]/.test(s) ? "'" + s : s; // que nadie meta fórmulas en la hoja
+}
+function numero(v) { return v === "" || v == null ? null : Number(v); }
+
+function leerRegistros(desde, hasta) {
+  return filas("Registros").map(function (r) {
+    return { id: String(r[0]), fecha: texto(r[1]), hora: texto(r[2], "HH:mm"), persona: String(r[3]), tipo: r[4], producto: idProducto(r[5]), unidad: r[6],
+      bruto: numero(r[7]), recipiente: String(r[8]), tara: numero(r[9]), neto: Number(r[10]), antes: numero(r[11]), motivo: String(r[12]), nota: String(r[13]), anulado: String(r[14]) };
+  }).filter(function (r) { return r.fecha >= desde && r.fecha <= hasta && !r.anulado; });
+}
+function idProducto(nombre) { const p = PRODUCTOS.filter(function (x) { return x.nombre === nombre; })[0]; return p ? p.id : String(nombre); }
+
+function guardar(lista) {
+  if (!lista.length) return;
+  if (lista.length > 200) throw new Error("Demasiados registros juntos");
+  const ya = {}; filas("Registros").forEach(function (r) { ya[String(r[0])] = 1; });
+  const nuevas = [], fechas = {};
+  lista.forEach(function (r) {
+    const id = String(r.id || "").slice(0, 60);
+    if (!id || ya[id]) return; // reenvío de algo ya guardado
+    const p = PRODUCTOS.filter(function (x) { return x.id === r.producto; })[0];
+    if (!p || TIPOS.indexOf(r.tipo) < 0) throw new Error("Registro no válido");
+    const f = fechaValida(r.fecha);
+    let bruto = numero(r.bruto), tara = numero(r.tara) || 0, neto;
+    if (p.unidad === "g") { neto = Math.round(bruto - tara); } else { neto = bruto; tara = 0; }
+    if (bruto == null || !isFinite(neto) || neto < 0 || neto > 100000) throw new Error("Peso no válido en " + p.nombre);
+    const antes = numero(r.antes);
+    ya[id] = 1; fechas[f] = 1;
+    nuevas.push([id, f, /^\d\d:\d\d$/.test(r.hora) ? r.hora : Utilities.formatDate(new Date(), ZONA, "HH:mm"), limpio(r.persona, 40), r.tipo, p.nombre, p.unidad,
+      bruto, limpio(r.recipiente, 60), tara, neto, antes > 0 ? antes : "", limpio(r.motivo, 60), limpio(r.nota, 200), ""]);
+  });
+  if (!nuevas.length) return;
+  const h = hoja("Registros");
+  asegurarFilas(h, nuevas.length);
+  h.getRange(h.getLastRow() + 1, 1, nuevas.length, nuevas[0].length).setValues(nuevas);
+  SpreadsheetApp.flush();
+  Object.keys(fechas).forEach(recalcularConVecinos);
+}
+
+function anular(id, persona) {
+  const f = filas("Registros");
+  for (let i = 0; i < f.length; i++) if (String(f[i][0]) === id) {
+    hoja("Registros").getRange(i + 2, 15).setValue(persona || "Sin nombre");
+    SpreadsheetApp.flush();
+    recalcularConVecinos(texto(f[i][1]));
+    return;
+  }
+}
+// La apertura de un día sirve de cierre de emergencia del anterior, y su cierre afecta a la noche siguiente
+function recalcularConVecinos(f) { [sumarDias(f, -1), f, sumarDias(f, 1)].forEach(recalcular); }
+
+function asegurarFilas(h, n) {
+  const faltan = h.getLastRow() + n - h.getMaxRows();
+  if (faltan > 0) h.insertRowsAfter(h.getMaxRows(), faltan + 200);
+}
+
+/** Escribe filas por clave: actualiza las que existen y agrega las nuevas. */
+function escribirPorClave(n, nuevas) {
+  if (!nuevas.length) return;
+  const h = hoja(n), pos = {};
+  filas(n).forEach(function (r, i) { pos[String(r[0])] = i + 2; });
+  const alta = [];
+  nuevas.forEach(function (r) {
+    if (pos[r[0]]) h.getRange(pos[r[0]], 1, 1, r.length).setValues([r]); else alta.push(r);
+  });
+  if (alta.length) { asegurarFilas(h, alta.length); h.getRange(h.getLastRow() + 1, 1, alta.length, alta[0].length).setValues(alta); }
+}
+
+function leerRecipientes() {
+  return filas("Recipientes").map(function (r) { return { id: String(r[0]), nombre: String(r[1]), peso: Number(r[2]) }; }).filter(function (r) { return r.nombre; });
+}
+function guardarRecipientes(lista) {
+  const v = lista.slice(0, 60).map(function (r) {
+    const peso = Number(r.peso);
+    if (!(peso > 0 && peso < 20000)) throw new Error("Peso de recipiente no válido");
+    return [String(r.id).slice(0, 60), limpio(r.nombre, 60), Math.round(peso)];
+  });
+  const h = hoja("Recipientes"), u = h.getLastRow();
+  if (u > 1) h.getRange(2, 1, u - 1, 3).clearContent();
+  if (v.length) h.getRange(2, 1, v.length, 3).setValues(v);
+}
+
+function leerVentas(desde, hasta) {
+  const o = {};
+  filas("Ventas").forEach(function (r) {
+    const f = texto(r[1]); if (f < desde || f > hasta) return;
+    o[f] = o[f] || { gramos: {}, raciones: {}, sin: String(r[6] || ""), hora: texto(r[5], "yyyy-MM-dd HH:mm") };
+    o[f].gramos[idProducto(r[2])] = Number(r[3]); o[f].raciones[idProducto(r[2])] = Number(r[4]);
+  });
+  return o;
+}
+
+/* ───────────── Ventas de Ágora → gramos teóricos ───────────── */
+
+function pedirVentas(fecha) {
+  if (!prop("AGORA_URL") || !prop("AGORA_CLAVE")) throw new Error("Falta configurar Ágora");
+  const r = UrlFetchApp.fetch(prop("AGORA_URL") + "/api/export/?business-day=" + fecha + "&include-processed=true&filter=Invoices",
+    { headers: { "Api-Token": prop("AGORA_CLAVE"), "Accept": "application/json" }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error("Ágora respondió " + r.getResponseCode());
+  return gramosTeoricos(JSON.parse(r.getContentText()));
+}
+function actualizarVentas(fecha) {
+  const v = pedirVentas(fecha), ahora = Utilities.formatDate(new Date(), ZONA, "yyyy-MM-dd HH:mm");
+  conBloqueo(function () {
+    escribirPorClave("Ventas", PRODUCTOS.filter(function (p) { return p.venta; }).map(function (p) {
+      return [fecha + "|" + p.id, fecha, p.nombre, Math.round(v.gramos[p.id]), v.raciones[p.id], ahora, limpio(v.sin.join(", "), 400)];
+    }));
+  });
+}
+
+const RACION = { P: 50, M: 70, G: 100 };
+const GRAMOS_EXTRA = 70;
+const ESPECIALIDADES = [
+  [/philly salmon|mr salmon|mister salmon|salm.?on fire|cream teriyaki|tasty california/, "salmon"],
+  [/spicy tuna|fresh tuna|ms tuna|miss tuna|tuna burrat/, "atun"],
+  [/chicken volcano|chill?i chicken|mediterranean pesto|doble tasty|farmers? bowl/, "pollo"],
+  [/heura and cream/, "heura"]
+];
+function tamano(n) {
+  if (/\b(gd|gde|grande|1000 ?ml|g)\b/i.test(n)) return "G";
+  if (/\b(pq|500 ?ml)\b|peque/i.test(n)) return "P";
+  if (/\b(md|med|mediano|750 ?ml|m)\b/i.test(n)) return "M";
+  return "";
+}
+function proteinaDe(n) {
+  if (/ahumad|smoked/i.test(n)) return "";
+  const m = [[/salm[oó]n/i, "salmon"], [/at[uú]n/i, "atun"], [/pollo/i, "pollo"], [/heura/i, "heura"], [/langostino/i, "langostino"]];
+  for (let i = 0; i < m.length; i++) if (m[i][0].test(n)) return m[i][1];
+  return "";
+}
+/** Reglas del escandallo: 50/70/100 g; Diseña tu poke, media ración por proteína; extra, 70 g; cambio en especialidad, sustituye. */
+function gramosTeoricos(datos) {
+  const g = {}, rac = {}, sin = {};
+  PRODUCTOS.forEach(function (p) { if (p.venta) { g[p.id] = 0; rac[p.id] = 0; } });
+  function suma(id, gramos, q) { g[id] += gramos * q; rac[id] += q; }
+  (datos.Invoices || []).forEach(function (f) {
+    (f.InvoiceItems || []).forEach(function (t) {
+      (t.Lines || []).forEach(function (l) {
+        if (l.Type === "MenuHeader") return;
+        const q = Number(l.Quantity) || 0, nom = l.ProductName || "", fam = l.FamilyName || "", adds = l.Addins || [];
+        if (/^extra\b/i.test(nom)) { const p = proteinaDe(nom); if (p) suma(p, GRAMOS_EXTRA, q); return; }
+        const cambios = [];
+        adds.forEach(function (a) {
+          const p = proteinaDe(a.ProductName || ""); if (!p) return;
+          if (/^extra\b/i.test(a.ProductName)) suma(p, GRAMOS_EXTRA, q);
+          else if (a.FamilyName === "PROTEÍNAS") cambios.push(p);
+        });
+        const propia = fam === "DISEÑO TU POKE", posible = ["ESPECIALIDADES", "LIMITED EDITION", "DELIVERY/TAKE AWAY"].indexOf(fam) >= 0;
+        if (!propia && !posible) return;
+        const tam = tamano(nom), racion = RACION[tam] || RACION.M;
+        if (propia) {
+          cambios.forEach(function (p) { suma(p, racion / 2, q); });
+          if (!tam) sin[nom] = 1; // sin proteínas elegidas = bowl vegetal, no suma
+          return;
+        }
+        const e = ESPECIALIDADES.filter(function (x) { return x[0].test(nom.toLowerCase()); })[0];
+        if (!e) { if (fam !== "DELIVERY/TAKE AWAY" && !/koreana/i.test(nom)) sin[nom] = 1; return; }
+        if (!tam) sin[nom] = 1;
+        if (cambios.length) cambios.forEach(function (p) { suma(p, racion / cambios.length, q); });
+        else suma(e[1], racion, q);
+      });
+    });
+  });
+  return { gramos: g, raciones: rac, sin: Object.keys(sin) };
+}
+
+/* ───────────── Cálculo del día y de la semana ───────────── */
+
+/** Diferencia = ventas − consumo real. Negativa = falta producto. */
+function calcularDia(fecha, regs, ventas) {
+  const ayer = sumarDias(fecha, -1), manana = sumarDias(fecha, 1);
+  function s(f, tipo, id) {
+    const l = regs.filter(function (r) { return r.fecha === f && r.tipo === tipo && r.producto === id; });
+    return l.length ? l.reduce(function (a, r) { return a + r.neto; }, 0) : null;
+  }
+  return PRODUCTOS.map(function (p) {
+    const o = { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta };
+    o.produccion = s(fecha, "produccion", p.id) || 0;
+    if (p.unidad !== "g") return o;
+    o.apertura = s(fecha, "apertura", p.id);
+    o.merma = s(fecha, "merma", p.id) || 0;
+    o.cierre = s(fecha, "cierre", p.id); o.origen = o.cierre == null ? "" : "Pesado";
+    if (o.cierre == null) { const m = s(manana, "apertura", p.id); if (m != null) { o.cierre = m; o.origen = "Apertura del día siguiente"; } }
+    const cAyer = s(ayer, "cierre", p.id);
+    o.noche = o.apertura != null && cAyer != null ? o.apertura - cAyer : null;
+    const limp = regs.filter(function (r) { return r.fecha === fecha && r.tipo === "produccion" && r.producto === p.id && r.antes > 0; });
+    if (limp.length) {
+      const antes = limp.reduce(function (a, r) { return a + r.antes; }, 0), despues = limp.reduce(function (a, r) { return a + r.neto; }, 0);
+      o.limpieza = Math.round((antes - despues) / antes * 1000) / 10;
+    }
+    o.real = o.apertura != null && o.cierre != null ? o.apertura + o.produccion - o.merma - o.cierre : null;
+    o.teorico = p.venta && ventas && ventas.gramos[p.id] != null ? ventas.gramos[p.id] : null;
+    comparar(o);
+    return o;
+  });
+}
+function comparar(o) {
+  o.dif = o.real != null && o.teorico != null ? Math.round(o.teorico - o.real) : null;
+  o.pct = o.dif != null && o.teorico > 0 ? Math.round(o.dif / o.teorico * 1000) / 10 : null;
+  if (o.real == null) o.estado = o.apertura == null && o.cierre == null ? "Sin pesar" : o.apertura == null ? "Apertura pendiente" : "Cierre pendiente";
+  else if (o.real < 0) o.estado = "Revisar pesajes";
+  else if (o.teorico == null) o.estado = o.venta ? "Sin ventas de Ágora" : "Solo consumo";
+  else if (Math.abs(o.dif) > AVISO_GRAMOS && (o.pct == null || Math.abs(o.pct) > AVISO_PCT)) o.estado = o.dif < 0 ? "Falta" : "Sobra";
+  else o.estado = "Cuadra";
+}
+function vacio(v) { return v == null ? "" : v; }
+
+function recalcular(fecha) {
+  const regs = leerRegistros(sumarDias(fecha, -1), sumarDias(fecha, 1));
+  if (!regs.some(function (r) { return r.fecha === fecha; }) && !filas("Diario").some(function (r) { return texto(r[1]) === fecha; })) return;
+  const dia = calcularDia(fecha, regs, leerVentas(fecha, fecha)[fecha]);
+  escribirPorClave("Diario", dia.filter(function (o) { return o.unidad === "g"; }).map(function (o) {
+    return [fecha + "|" + o.id, fecha, o.nombre, vacio(o.apertura), o.produccion, o.merma, vacio(o.cierre), vacio(o.real), vacio(o.teorico), vacio(o.dif), vacio(o.pct), vacio(o.noche), vacio(o.limpieza), o.origen, o.estado];
+  }));
+}
+
+function estado(fecha) {
+  const regs = leerRegistros(sumarDias(fecha, -1), sumarDias(fecha, 1)), v = leerVentas(fecha, fecha)[fecha];
+  const personas = {}; regs.forEach(function (r) { personas[r.persona] = 1; });
+  return { ok: true, fecha: fecha, productos: PRODUCTOS, recipientes: leerRecipientes(), registros: regs.filter(function (r) { return r.fecha === fecha; }),
+    dia: calcularDia(fecha, regs, v), ventasHora: v ? v.hora : "", sinReconocer: v ? v.sin : "", personas: Object.keys(personas) };
+}
+
+/** Suma solo los días con apertura, cierre y ventas, para comparar siempre lo mismo con lo mismo. */
+function calcularSemana(lunes) {
+  const fin = sumarDias(lunes, 6), regs = leerRegistros(sumarDias(lunes, -1), sumarDias(fin, 1)), ventas = leerVentas(lunes, fin);
+  const dias = []; for (let i = 0; i < 7; i++) { const f = sumarDias(lunes, i); dias.push({ fecha: f, filas: calcularDia(f, regs, ventas[f]) }); }
+  const sin = {}; Object.keys(ventas).forEach(function (f) { if (ventas[f].sin) ventas[f].sin.split(", ").forEach(function (x) { sin[x] = 1; }); });
+  const productos = PRODUCTOS.map(function (p, i) {
+    const o = { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, dias: 0, real: null, teorico: null, merma: 0, produccion: 0, limpieza: null, noche: 0 };
+    const limp = [];
+    dias.forEach(function (d) {
+      const x = d.filas[i]; o.produccion += x.produccion; if (p.unidad !== "g") return;
+      o.merma += x.merma; if (x.noche != null) o.noche += x.noche; if (x.limpieza != null) limp.push(x.limpieza);
+      if (x.real == null || x.real < 0 || (p.venta && x.teorico == null)) return;
+      o.dias++; o.real = (o.real || 0) + x.real; if (p.venta) o.teorico = (o.teorico || 0) + x.teorico;
+    });
+    if (limp.length) o.limpieza = Math.round(limp.reduce(function (a, b) { return a + b; }, 0) / limp.length * 10) / 10;
+    if (p.unidad === "g") { comparar(o); if (!o.dias) o.estado = "Sin días completos"; }
+    return o;
+  });
+  return { lunes: lunes, domingo: fin, productos: productos, sinReconocer: Object.keys(sin),
+    dias: dias.map(function (d) { return { fecha: d.fecha, filas: d.filas.filter(function (x) { return x.venta; }).map(function (x) { return { id: x.id, dif: x.dif, pct: x.pct, estado: x.estado }; }) }; }) };
+}
+
+/* ───────────── Tareas automáticas ───────────── */
+
+function tareaDiaria() {
+  for (let i = 3; i >= 1; i--) {
+    const f = sumarDias(hoy(), -i);
+    try { actualizarVentas(f); } catch (e) { Logger.log(f + ": " + e.message); }
+    conBloqueo(function () { recalcular(f); });
+  }
+}
+function reporteSemanal() { enviarReporte(sumarDias(lunesDe(hoy()), -7)); }
+/** Para probar el correo sin esperar al lunes: envía la semana en curso. */
+function probarReporte() { enviarReporte(lunesDe(hoy())); }
+
+function enviarReporte(lunes) {
+  let fallo = "";
+  for (let i = 0; i < 7; i++) {
+    const f = sumarDias(lunes, i); if (f > hoy()) break;
+    try { actualizarVentas(f); } catch (e) { fallo = e.message; }
+    conBloqueo(function () { recalcular(f); });
+  }
+  const s = calcularSemana(lunes);
+  conBloqueo(function () {
+    escribirPorClave("Semanal", s.productos.filter(function (p) { return p.unidad === "g"; }).map(function (p) {
+      return [lunes + "|" + p.id, lunes, p.nombre, p.dias, vacio(p.real), vacio(p.teorico), vacio(p.dif), vacio(p.pct), p.merma, p.estado];
+    }));
+  });
+  MailApp.sendEmail({ to: prop("CORREOS"), name: "Control de proteína · Tasty Poke Mataró", subject: asunto(s),
+    htmlBody: correoHtml(s, fallo, SpreadsheetApp.openById(prop("HOJA_ID")).getUrl()) });
+}
+function asunto(s) {
+  const f = s.productos.filter(function (p) { return p.estado === "Falta"; }).sort(function (a, b) { return a.dif - b.dif; });
+  const r = f.length ? "falta " + f.map(function (p) { return p.nombre.toLowerCase() + " (" + kg(-p.dif) + ")"; }).join(", ")
+    : s.productos.some(function (p) { return p.venta && p.dias; }) ? "sin faltantes" : "sin datos completos";
+  return "Proteína, semana del " + dm(s.lunes) + " al " + dm(s.domingo) + ": " + r;
+}
+function dm(f) { return f.slice(8) + "/" + f.slice(5, 7); }
+function kg(g) { return (g / 1000).toFixed(2).replace(".", ",") + " kg"; }
+function kgs(g) { return (g > 0 ? "+" : g < 0 ? "−" : "") + kg(Math.abs(g)); }
+function pc(v) { return v == null ? "" : (v > 0 ? "+" : v < 0 ? "−" : "") + String(Math.abs(v)).replace(".", ",") + " %"; }
+function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+function correoHtml(s, fallo, url) {
+  const th = 'style="padding:8px 10px;text-align:right;font-size:12px;color:#5b6b63;border-bottom:2px solid #1D4E3F"', td = 'style="padding:9px 10px;text-align:right;border-bottom:1px solid #E4EFE9;white-space:nowrap"';
+  const izq = function (x) { return x.replace("text-align:right", "text-align:left"); };
+  const color = { "Falta": "#B3261E", "Sobra": "#8A5A00", "Cuadra": "#1D6B4F" };
+  const prot = s.productos.filter(function (p) { return p.venta; }), agu = s.productos.filter(function (p) { return p.id === "aguacate"; })[0], uds = s.productos.filter(function (p) { return p.unidad === "ud"; });
+  let h = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1c2723;max-width:640px"><h2 style="color:#1D4E3F;margin:0 0 4px">Control de proteína</h2><p style="margin:0 0 16px;color:#5b6b63">Semana del ' + dm(s.lunes) + " al " + dm(s.domingo) + "</p>";
+  h += '<table cellspacing="0" style="border-collapse:collapse;width:100%"><tr><th ' + izq(th) + ">Producto</th><th " + th + ">Días</th><th " + th + ">Consumo real</th><th " + th + ">Según ventas</th><th " + th + ">Diferencia</th><th " + izq(th) + ">Estado</th></tr>";
+  prot.forEach(function (p) {
+    h += "<tr><td " + izq(td) + "><b>" + p.nombre + "</b></td><td " + td + ">" + p.dias + "/7</td><td " + td + ">" + (p.real == null ? "—" : kg(p.real)) + "</td><td " + td + ">" + (p.teorico == null ? "—" : kg(p.teorico)) + "</td><td " + td + ">" + (p.dif == null ? "—" : kgs(p.dif) + (p.pct == null ? "" : " (" + pc(p.pct) + ")")) + "</td><td " + izq(td) + '><b style="color:' + (color[p.estado] || "#5b6b63") + '">' + p.estado + "</b></td></tr>";
+  });
+  h += '</table><p style="font-size:12px;color:#5b6b63">Diferencia negativa = se gastó más de lo que explican las ventas. Solo se suman los días con apertura, cierre y ventas de Ágora.</p>';
+  const notas = [];
+  prot.forEach(function (p) { if (p.limpieza != null) notas.push(p.nombre + ": pierde de media un " + String(p.limpieza).replace(".", ",") + " % al limpiarlo."); });
+  const mermas = s.productos.filter(function (p) { return p.unidad === "g" && p.merma > 0; });
+  if (mermas.length) notas.push("Merma anotada: " + mermas.map(function (p) { return p.nombre.toLowerCase() + " " + kg(p.merma); }).join(", ") + ".");
+  s.productos.forEach(function (p) { if (p.unidad === "g" && Math.abs(p.noche) > AVISO_GRAMOS) notas.push(p.nombre + ": entre el cierre y la apertura siguiente hay " + kgs(p.noche) + " en la semana."); });
+  if (agu && agu.real != null) notas.push("Aguacate: " + kg(agu.real) + " consumidos en " + agu.dias + " días.");
+  if (uds.some(function (p) { return p.produccion; })) notas.push("Unidades abiertas: " + uds.map(function (p) { return p.nombre.toLowerCase() + " " + p.produccion; }).join(", ") + ".");
+  const incompletos = prot.filter(function (p) { return p.dias < 7; });
+  if (incompletos.length) notas.push("Faltan días completos: " + incompletos.map(function (p) { return p.nombre.toLowerCase() + " " + (7 - p.dias); }).join(", ") + ".");
+  if (s.sinReconocer.length) notas.push("Platos de Ágora que la app no reconoce y no están bien contados: " + s.sinReconocer.join(", ") + ".");
+  if (fallo) notas.push("Ágora no respondió para algún día (" + fallo + ").");
+  if (notas.length) h += "<ul style=\"padding-left:18px;line-height:1.6\"><li>" + notas.map(esc).join("</li><li>") + "</li></ul>";
+  return h + '<p><a href="' + url + '" style="color:#1D4E3F;font-weight:bold">Abrir la hoja con el detalle por día</a></p></div>';
+}
+
+/* ───────────── Fechas ───────────── */
+
+function hoy() { return Utilities.formatDate(new Date(), ZONA, "yyyy-MM-dd"); }
+function fechaValida(f) { if (!/^20\d\d-\d\d-\d\d$/.test(String(f))) throw new Error("Fecha no válida"); return String(f); }
+function sumarDias(f, n) { const p = f.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10); }
+function lunesDe(f) { const p = f.split("-"), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay(); return sumarDias(f, -((d + 6) % 7)); }
