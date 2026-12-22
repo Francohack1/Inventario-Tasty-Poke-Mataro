@@ -35,7 +35,7 @@ const PRODUCTOS = [
 const TIPOS = ["apertura", "produccion", "merma", "cierre"];
 
 const HOJAS = {
-  Registros: ["ID", "Fecha", "Hora", "Persona", "Tipo", "Producto", "Unidad", "Peso con recipiente", "Recipiente", "Peso recipiente", "Neto", "Peso antes de limpiar", "Motivo", "Nota", "Anulado por"],
+  Registros: ["ID", "Fecha", "Hora", "Persona", "Tipo", "Producto", "Unidad", "Peso con recipiente", "Recipiente", "Peso recipiente", "Neto", "Peso antes de limpiar", "Motivo", "Nota", "Anulado por", "Ajustes del recipiente"],
   Diario: ["Clave", "Fecha", "Producto", "Apertura (g)", "Producción (g)", "Merma (g)", "Cierre (g)", "Consumo real (g)", "Ventas Ágora (g)", "Diferencia (g)", "Diferencia (%)", "Cambio en la noche (g)", "Pérdida al limpiar (%)", "Origen del cierre", "Estado"],
   Semanal: ["Clave", "Semana desde", "Producto", "Días completos", "Consumo real (g)", "Ventas Ágora (g)", "Diferencia (g)", "Diferencia (%)", "Merma (g)", "Estado"],
   Ventas: ["Clave", "Fecha", "Producto", "Gramos", "Raciones", "Actualizado", "Sin reconocer"],
@@ -116,7 +116,7 @@ function doPost(e) {
       return salida(estado(f));
     }
     if (d.accion === "guardar") { conBloqueo(function () { guardar(d.registros || []); }); return salida({ ok: true }); }
-    if (d.accion === "anular") { conBloqueo(function () { anular(String(d.id), limpio(d.persona, 40)); }); return salida({ ok: true }); }
+    if (d.accion === "tara") { conBloqueo(function () { ajustarRecipiente(d); }); return salida({ ok: true }); }
     if (d.accion === "recipientes") { conBloqueo(function () { guardarRecipientes(d.lista || []); }); return salida({ ok: true, recipientes: leerRecipientes() }); }
     return salida({ ok: false, error: "Acción desconocida" });
   } catch (x) {
@@ -148,7 +148,7 @@ function numero(v) { return v === "" || v == null ? null : Number(v); }
 function leerRegistros(desde, hasta) {
   return filas("Registros").map(function (r) {
     return { id: String(r[0]), fecha: texto(r[1]), hora: texto(r[2], "HH:mm"), persona: String(r[3]), tipo: r[4], producto: idProducto(r[5]), unidad: r[6],
-      bruto: numero(r[7]), recipiente: String(r[8]), tara: numero(r[9]), neto: Number(r[10]), antes: numero(r[11]), motivo: String(r[12]), nota: String(r[13]), anulado: String(r[14]) };
+      bruto: numero(r[7]), recipiente: String(r[8]), tara: numero(r[9]), neto: Number(r[10]), antes: numero(r[11]), motivo: String(r[12]), nota: String(r[13]), anulado: String(r[14]), ajustes: String(r[15]) };
   }).filter(function (r) { return r.fecha >= desde && r.fecha <= hasta && !r.anulado; });
 }
 function idProducto(nombre) { const p = PRODUCTOS.filter(function (x) { return x.nombre === nombre; })[0]; return p ? p.id : String(nombre); }
@@ -170,7 +170,7 @@ function guardar(lista) {
     const antes = numero(r.antes);
     ya[id] = 1; fechas[f] = 1;
     nuevas.push([id, f, /^\d\d:\d\d$/.test(r.hora) ? r.hora : Utilities.formatDate(new Date(), ZONA, "HH:mm"), limpio(r.persona, 40), r.tipo, p.nombre, p.unidad,
-      bruto, limpio(r.recipiente, 60), tara, neto, antes > 0 ? antes : "", limpio(r.motivo, 60), limpio(r.nota, 200), ""]);
+      bruto, limpio(r.recipiente, 60), tara, neto, antes > 0 ? antes : "", limpio(r.motivo, 60), limpio(r.nota, 200), "", ""]);
   });
   if (!nuevas.length) return;
   const h = hoja("Registros");
@@ -180,14 +180,25 @@ function guardar(lista) {
   Object.keys(fechas).forEach(recalcularConVecinos);
 }
 
-function anular(id, persona) {
-  const f = filas("Registros");
-  for (let i = 0; i < f.length; i++) if (String(f[i][0]) === id) {
-    hoja("Registros").getRange(i + 2, 15).setValue(persona || "Sin nombre");
+/**
+ * Los pesajes quedan bloqueados: desde la app solo se corrige el peso del recipiente, y queda anotado.
+ * Para descartar un pesaje equivocado, escribir un nombre en "Anulado por" en la hoja Registros.
+ */
+function ajustarRecipiente(d) {
+  const f = filas("Registros"), t = Number(d.tara);
+  for (let i = 0; i < f.length; i++) if (String(f[i][0]) === String(d.id)) {
+    const r = f[i], antes = Number(r[9]) || 0;
+    if (r[6] !== "g" || d.tara === "" || d.tara == null || !isFinite(t) || t < 0 || t > Number(r[7])) throw new Error("Peso de recipiente no válido");
+    const marca = String(d.marca || "").slice(0, 40), nota = String(r[15] || "");
+    if (Math.round(t) === antes) return; // sin cambios o reenvío
+    const linea = "de " + antes + " a " + Math.round(t) + " g, " + limpio(d.persona, 40) + (marca ? ", " + limpio(marca, 40) : "");
+    hoja("Registros").getRange(i + 2, 9, 1, 3).setValues([[limpio(d.recipiente, 60), Math.round(t), Math.round(Number(r[7]) - t)]]);
+    hoja("Registros").getRange(i + 2, 16).setValue(nota ? nota + " | " + linea : linea);
     SpreadsheetApp.flush();
-    recalcularConVecinos(texto(f[i][1]));
+    recalcularConVecinos(texto(r[1]));
     return;
   }
+  throw new Error("No se encontró ese pesaje");
 }
 // La apertura de un día sirve de cierre de emergencia del anterior, y su cierre afecta a la noche siguiente
 function recalcularConVecinos(f) { [sumarDias(f, -1), f, sumarDias(f, 1)].forEach(recalcular); }
