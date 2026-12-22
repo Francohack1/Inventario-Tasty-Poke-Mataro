@@ -77,6 +77,8 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .chip small{font-weight:500;color:var(--suave);margin-left:4px;font-size:14px}
 .chip.on{border-color:var(--verde);background:var(--verde2)}
 .error{color:var(--mal);font-weight:600;font-size:15px;min-height:22px;margin:0 0 6px}
+.marca{display:flex;align-items:center;gap:12px;min-height:48px;font-weight:500;color:var(--tinta);margin-bottom:8px}.marca input{width:24px;min-height:24px;flex:none;accent-color:var(--verde)}
+.item.prod{min-height:56px}.item.no b{color:var(--suave);font-weight:500}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tarj{background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);padding:14px;margin-bottom:10px}
 .tarj .fila b{flex:1;font-size:17px}
@@ -133,6 +135,12 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
   <div class="fila"><h2 id="aTitulo">Recipientes de mesa fría</h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <p class="intro" style="margin-top:0">Peso del recipiente vacío de cada producto. Se descuenta solo en apertura y cierre, no en producción ni merma.</p>
   <form id="fRec" novalidate><div class="lista" id="aLista"></div><p class="error" id="rError" role="alert" style="margin-top:10px"></p><button class="btn" id="rGuardar">Guardar pesos</button></form>
+  <h2 style="margin-top:26px">Proteínas y productos</h2><p class="intro" style="margin-top:0">Lo que quites deja de figurar desde hoy en todos los dispositivos. Los días anteriores se conservan.</p>
+  <div class="lista" id="aProd"></div><p class="error" id="oError" role="alert" style="margin-top:10px"></p>
+  <form id="fProd" novalidate><div class="campo"><label for="oNombre">Agregar otro</label><input id="oNombre" maxlength="30" autocomplete="off" placeholder="Nombre, por ejemplo Tofu"></div>
+    <div class="campo"><label for="oUnidad">Se controla por</label><select id="oUnidad"><option value="g">Peso</option><option value="ud">Unidades</option></select></div>
+    <div id="oPeso"><label class="marca"><input type="checkbox" id="oVenta" checked>Comparar con las ventas de Ágora. Busca este nombre en los platos y extras</label><label class="marca"><input type="checkbox" id="oLimp">Se pesa también antes de limpiar</label></div>
+    <button class="btn sec" id="oBoton">Agregar</button></form>
   <div id="aConex"><h2 style="margin-top:26px">Conexión con Google</h2><form id="fUrl"><div class="campo"><label for="uUrl">URL de la aplicación web</label><input id="uUrl" type="url" autocomplete="off" placeholder="https://script.google.com/…/exec"></div><p class="error" id="uError" role="alert"></p><button class="btn sec">Conectar</button></form></div>
   <button class="btn txt" id="bSalir" style="margin-top:12px">Cambiar de persona</button>
 </div></dialog>
@@ -151,23 +159,28 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 const SERVIDOR = "https://script.google.com/macros/s/AKfycbw5gGtirt551VFf4JZ4vwKcX2iDmDuEJ-8FZOyRpCTkk1LIl20h7FWLSX6UjF1ejJo6nw/exec";
 
 const $=id=>document.getElementById(id);
-const PROD=[
+/* Lista de partida. La que manda es la del servidor, que se cambia en Configuración. */
+const BASE=[
  {id:"salmon",nombre:"Salmón",unidad:"g",venta:true,limpieza:true,c:"#F07F5E"},{id:"atun",nombre:"Atún",unidad:"g",venta:true,limpieza:true,c:"#A3263B"},
  {id:"pollo",nombre:"Pollo",unidad:"g",venta:true,c:"#D9A441"},{id:"heura",nombre:"Heura",unidad:"g",venta:true,c:"#8A5A3C"},
- {id:"langostino",nombre:"Langostino",unidad:"g",venta:true,c:"#F2A7A0"},{id:"aguacate",nombre:"Aguacate",unidad:"g",c:"#7FA83B"},
- {id:"mango",nombre:"Mango",unidad:"ud",c:"#F5B82E"},{id:"edamame",nombre:"Edamame",unidad:"ud",c:"#4F9D57"},{id:"wakame",nombre:"Wakame",unidad:"ud",c:"#1F6F63"}];
+ {id:"langostino",nombre:"Langostino",unidad:"g",venta:true,c:"#F2A7A0"},{id:"aguacate",nombre:"Aguacate",unidad:"g",c:"#7FA83B"}];
+let PROD=BASE;
+const COLOR={mango:"#F5B82E",edamame:"#4F9D57",wakame:"#1F6F63"};BASE.forEach(p=>COLOR[p.id]=p.c);
+const PALETA=["#6C7FD8","#B565A7","#3E9CA8","#C96F2E","#7A8B3A","#9A6BD0"];
+const color=id=>COLOR[id]||PALETA[[...id].reduce((a,c)=>a+c.charCodeAt(0),0)%PALETA.length];
 const MOTIVOS=["Caducado","Mal estado","Error de pedido","Se cayó","Otro"];
 const TITULO={apertura:"Apertura",produccion:"Producción",merma:"Merma",cierre:"Cierre",resumen:"Resumen"};
 const ICO={apertura:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',produccion:'<path d="M12 5v14M5 12h14"/>',merma:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/>',cierre:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'};
 
 /* ── memoria del dispositivo ── */
 const mem={};
-function lee(k,def){try{const v=localStorage.getItem("prot."+k);return v==null?(k in mem?mem[k]:def):JSON.parse(v)}catch(e){return k in mem?mem[k]:def}}
-function pon(k,v){mem[k]=v;try{localStorage.setItem("prot."+k,JSON.stringify(v))}catch(e){}}
+function lee(k,def){if(k in mem)return mem[k];try{const v=localStorage.getItem("prot."+k);return v==null?def:JSON.parse(v)}catch(e){return def}}
+function pon(k,v){try{localStorage.setItem("prot."+k,JSON.stringify(v));delete mem[k]}catch(e){mem[k]=v}} // mem solo si el dispositivo no deja guardar
+function limpiarDias(){try{const tope=mas(jornada(),-30);Object.keys(localStorage).forEach(k=>{if(k.startsWith("prot.dia.")&&k.slice(9)<tope)localStorage.removeItem(k)})}catch(e){}}
 const url=()=>SERVIDOR||lee("url","");
 const prueba=()=>!url();
 
-let S={tab:"",fecha:"",datos:null,semana:null,rec:lee("rec",[]),linea:true,cargando:false,error:""};
+let S={tab:"",fecha:"",hoy:"",catalogo:lee("catalogo",null),datos:null,semana:null,rec:lee("rec",[]),linea:true,cargando:false,error:""};
 
 /* ── utilidades ── */
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -196,28 +209,44 @@ let tt;function tostar(t){$("tostada").textContent=t;$("tostada").classList.add(
 async function api(accion,extra){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),45000);
   try{const r=await fetch(url(),{method:"POST",body:JSON.stringify({accion,...extra}),signal:c.signal});
-    const j=await r.json();if(!j.ok){const e=new Error(j.error||"Error");e.servidor=true;throw e}return j}
+    const j=await r.json();if(!j.ok){const e=new Error(j.error==="Acción desconocida"?"Falta publicar la última versión del script de Google.":j.error||"Error");e.servidor=true;throw e}return j}
   finally{clearTimeout(t)}}
 const cola=()=>lee("cola",[]);
+const clave=x=>x.id||x.k||JSON.stringify(x);
+/* Quita de la cola solo lo indicado: puede haber otra ventana abierta o pesajes nuevos mientras se envía */
+function sacar(l){const s=new Set(l.map(clave));pon("cola",cola().filter(x=>!s.has(clave(x))))}
+/* Lo recién enviado se suma a la copia del día, para que siga en pantalla aunque falle la recarga */
+function incorporar(l){for(const f of new Set(l.map(x=>x.fecha).filter(Boolean))){
+  const d=S.datos&&S.datos.fecha===f?S.datos:lee("dia."+f,null)||{fecha:f,registros:[],dia:[]},ya=new Set(d.registros.map(r=>r.id));
+  const n={...d,viejo:true,registros:[...d.registros,...l.filter(x=>!x.ajuste&&x.fecha===f&&!ya.has(x.id))].map(r=>l.filter(x=>x.ajuste===r.id).reduce(aplicar,r))};
+  pon("dia."+f,n);if(S.fecha===f)S.datos=n}}
 let envio=null; // un solo envío a la vez; quien llega después espera al que está en curso
 function enviar(){return envio||(envio=enviarCola().finally(()=>{envio=null}))}
 async function enviarCola(){
   if(prueba())return;
+  let max=50;
   try{while(cola().length){
-      const a=cola(),x=a[0],k=a.findIndex(y=>y.ajuste),lote=x.ajuste?[x]:a.slice(0,k<0?50:Math.min(k,50));
-      if(x.ajuste)await api("tara",{id:x.ajuste,tara:x.tara,recipiente:x.recipiente,persona:x.persona,marca:x.marca});else await api("guardar",{registros:lote});
-      pon("cola",cola().slice(lote.length));S.linea=true}
+      const a=cola(),x=a[0],k=a.findIndex(y=>y.ajuste),lote=x.ajuste?[x]:a.slice(0,k<0?max:Math.min(k,max));
+      try{if(x.ajuste)await api("tara",{id:x.ajuste,tara:x.tara,recipiente:x.recipiente,persona:x.persona,marca:x.marca});else await api("guardar",{registros:lote})}
+      catch(e){ // un dato rechazado no puede frenar a los demás: se aísla y se avisa
+        if(!e.servidor||!/no válid|No se encontró/.test(e.message))throw e;
+        if(lote.length>1){max=1;continue}
+        pon("rechazados",[...lee("rechazados",[]),{...x,error:e.message}]);sacar(lote);max=50;pintar();continue}
+      incorporar(lote);sacar(lote);S.linea=true}
     S.error=""}
   catch(e){S.linea=!!e.servidor;S.error=e.servidor?e.message:""}
   finally{pintarRed()}}
 let turno=0;
-async function cargar(accion){
+function recibir(d){S.datos=d;S.rec=d.recipientes;pon("rec",S.rec);pon("dia."+d.fecha,d);if(d.catalogo){S.catalogo=d.catalogo;pon("catalogo",d.catalogo)}if(d.fecha===jornada())pon("productos",d.productos)}
+/* silencio = refresco automático: trae lo que pesan los demás dispositivos y solo repinta si algo cambió */
+async function cargar(accion,silencio){
   if(prueba()){pintar();return}
-  const n=++turno,f=S.fecha;S.cargando=true;pintarRed();
-  try{await enviar();const d=await api(accion||"estado",{fecha:f});if(n!==turno)return;
-    S.datos=d;S.rec=d.recipientes;pon("rec",S.rec);pon("dia."+f,d);S.linea=true;S.error=""}
+  const n=++turno,f=S.fecha,antes=silencio?JSON.stringify([S.datos,S.error,S.linea]):"";if(!silencio){S.cargando=true;pintarRed()}
+  try{await enviar();let d,av="";
+    try{d=await api(accion||"estado",{fecha:f})}catch(e){if(accion!=="ventas"||!e.servidor)throw e;av=e.message;d=await api("estado",{fecha:f})} // sin Ágora, el día se ve igual
+    if(n!==turno)return;recibir(d);S.linea=true;S.error=av}
   catch(e){if(n!==turno)return;S.linea=!!e.servidor;S.error=e.servidor?e.message:"";if(!S.datos||S.datos.fecha!==f)S.datos=lee("dia."+f,null)}
-  finally{if(n===turno){S.cargando=false;pintar()}}}
+  finally{if(n===turno){S.cargando=false;if(silencio&&antes===JSON.stringify([S.datos,S.error,S.linea]))pintarRed();else pintar()}}}
 async function cargarSemana(){if(prueba())return;const f=S.fecha;try{const r=await api("semana",{fecha:f});if(f===S.fecha){S.semana=r.semana;if(S.tab==="resumen")pintar()}}catch(e){}}
 
 /* ── registros del día (guardados + pendientes) ── */
@@ -237,42 +266,45 @@ let ts;function sincro(){pintarRed();clearTimeout(ts);ts=setTimeout(()=>cargar()
 
 /* ── pintar ── */
 function pintarRed(){const n=cola().length;$("red").textContent=prueba()?"":S.error?S.error:!S.linea?(n?`Sin conexión. ${n} sin enviar, guardados en este dispositivo`:"Sin conexión"):n?"Guardando…":S.cargando?"Actualizando…":""}
-const punto=p=>`<span class="punto" style="background:${p.c}"></span>`;
+const punto=p=>`<span class="punto" style="background:${color(p.id)}"></span>`;
 function pintar(){
+  PROD=S.datos&&S.datos.fecha===S.fecha&&S.datos.productos||lee("productos",BASE);
   $("titulo").textContent=TITULO[S.tab];$("fecha").textContent=nombreFecha(S.fecha);$("bDespues").disabled=S.fecha>=jornada();
   $("nav").innerHTML=Object.keys(ICO).map(t=>`<button data-tab="${t}" class="${t===S.tab?"on":""}" ${t===S.tab?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[t]}</svg>${TITULO[t]}</button>`).join("");
   const av=prueba()?'<div class="aviso">Modo de prueba: lo que cargues queda solo en este dispositivo y no va al Excel.</div>':"";
+  const re=lee("rechazados",[]),avr=re.length?`<div class="aviso">No se pudo guardar, vuelve a pesarlo:<br>${re.map(r=>esc(r.ajuste?`ajuste de recipiente a ${r.tara} g (${r.error})`:`${r.fecha.slice(8)}/${r.fecha.slice(5,7)} ${r.hora}, ${TITULO[r.tipo]}, ${miles(r.neto)} ${r.unidad} (${r.error})`)).join("<br>")}<br><button class="aj" style="max-width:none" data-visto>Entendido</button></div>`:"";
   $("bResumen").classList.toggle("on",S.tab==="resumen");$("bResumen").setAttribute("aria-pressed",S.tab==="resumen");
-  $("vista").innerHTML=av+(S.tab==="resumen"?vResumen():S.tab==="produccion"||S.tab==="merma"?vDia(S.tab):vPesar(S.tab));pintarRed()}
+  $("vista").innerHTML=av+avr+(S.tab==="resumen"?vResumen():S.tab==="produccion"||S.tab==="merma"?vDia(S.tab):vPesar(S.tab));pintarRed()}
 function vPesar(tipo){
   const ps=PROD.filter(p=>p.unidad==="g"),hechos=ps.filter(p=>de(tipo,p.id).length).length;
   const t=hechos===ps.length?"Todo pesado.":tipo==="apertura"?"Pesa lo que ya está cortado o abierto, en barra y en nevera, antes de empezar a servir.":"Pesa lo que queda cortado o abierto, en barra y en nevera, después del último pedido.";
   return`<p class="intro">${t} <b>${hechos} de ${ps.length}</b></p><div class="lista">`+ps.map(p=>{
     const l=de(tipo,p.id),x=S.datos&&S.datos.fecha===S.fecha&&S.datos.dia.find(d=>d.id===p.id);let s="",o="";
     if(tipo==="apertura"&&l.length&&x&&x.noche!=null&&Math.abs(x.noche)>100){s=`${g(Math.abs(x.noche))} ${x.noche<0?"menos":"más"} que el cierre anterior. Vuelve a pesar para confirmar.`;o=" ojo"}
-    return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${p.nombre}</b>${s?`<small class="${o}">${s}</small>`:""}</span>${l.length?`<span class="val">${g(suma(l))}</span>`:""}<span class="pesar">${l.length?"Sumar":"Pesar"}</span></button>${detalle(l)}`}).join("")+"</div>"+(tipo==="cierre"&&hechos?'<button class="btn" data-tab="resumen" style="margin-top:14px">Terminar cierre y ver resumen</button>':"")}
+    return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b>${s?`<small class="${o}">${s}</small>`:""}</span>${l.length?`<span class="val">${g(suma(l))}</span>`:""}<span class="pesar">${l.length?"Sumar":"Pesar"}</span></button>${detalle(l)}`}).join("")+"</div>"+(tipo==="cierre"&&hechos?'<button class="btn" data-tab="resumen" style="margin-top:14px">Terminar cierre y ver resumen</button>':"")}
 const CAND='<svg class="cand" viewBox="0 0 24 24" role="img" aria-label="Bloqueado"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 /* Pesajes ya guardados de un producto: bloqueados, solo se ajusta el recipiente */
 function detalle(l){return l.length?`<ul class="det2">`+[...l].sort((a,b)=>a.hora.localeCompare(b.hora)).map(r=>`<li>${CAND}<span class="n"><b>${r.unidad==="g"?g(r.neto):r.neto+" ud"}</b><small>${r.unidad==="g"&&r.tara?`${miles(r.bruto)} − ${miles(r.tara)} ${r.recipiente&&r.recipiente!=="Otro recipiente"?esc(r.recipiente.toLowerCase()):"recipiente"}`:r.unidad==="g"&&r.bruto&&(r.tipo==="apertura"||r.tipo==="cierre")?"Sin recipiente":""}${r.unidad==="g"&&r.bruto&&(r.tara||r.tipo==="apertura"||r.tipo==="cierre")?"<br>":""}${esc([r.hora,r.persona,r.motivo].filter(Boolean).join(", "))}${r.ajustes?". Recipiente ajustado":""}</small></span>${r.unidad==="g"&&r.bruto>0&&(r.tara||r.tipo==="apertura"||r.tipo==="cierre")?`<button type="button" class="aj" data-ajustar="${esc(r.id)}" aria-label="Ajustar recipiente del pesaje de las ${esc(r.hora)}">Ajustar recipiente</button>`:""}</li>`).join("")+"</ul>":""}
 function vDia(tipo){
   const pr=tipo==="produccion",ps=PROD.filter(p=>pr||p.unidad==="g");
   return`<p class="intro">${pr?"Cada vez que cortes o abras producto, anota aquí su peso ya limpio y sin recipiente.":"Lo que se tira ya cortado o abierto, pesado sin recipiente. Los restos de limpiar el pescado no van aquí: anota el peso antes de limpiar en Producción."}</p>
-  <div class="lista">${ps.map(p=>{const t=de(tipo,p.id);return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${p.nombre}</b></span>${t.length?`<span class="val">${p.unidad==="g"?g(suma(t)):suma(t)+" ud"}</span>`:""}<span class="pesar">Anotar</span></button>${detalle(t)}`}).join("")}</div>`}
+  <div class="lista">${ps.map(p=>{const t=de(tipo,p.id);return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b></span>${t.length?`<span class="val">${p.unidad==="g"?g(suma(t)):suma(t)+" ud"}</span>`:""}<span class="pesar">Anotar</span></button>${detalle(t)}`}).join("")}</div>`}
 function sello(e){return`<span class="sello ${esc(e.split(" ")[0])}">${esc(e)}</span>`}
 function fichaDia(p){
-  const a=de("apertura",p.id),c=de("cierre",p.id),x=!prueba()&&S.datos&&S.datos.fecha===S.fecha?S.datos.dia.find(d=>d.id===p.id):null;
-  const o=x||{apertura:a.length?suma(a):null,cierre:c.length?suma(c):null,produccion:suma(de("produccion",p.id)),merma:suma(de("merma",p.id)),teorico:null,dif:null,pct:null};
-  if(!x){o.real=o.apertura!=null&&o.cierre!=null?o.apertura+o.produccion-o.merma-o.cierre:null;o.estado=o.real==null?(o.apertura==null&&o.cierre==null?"Sin pesar":o.apertura==null?"Apertura pendiente":"Cierre pendiente"):o.real<0?"Revisar pesajes":"Solo consumo"}
+  const a=de("apertura",p.id),c=de("cierre",p.id),y=!prueba()&&S.datos&&S.datos.fecha===S.fecha?S.datos.dia.find(d=>d.id===p.id):null,x=y&&!S.datos.viejo&&!cola().some(q=>q.fecha===S.fecha)?y:null; // con algo sin recalcular, la cuenta se hace aquí
+  const o=x||{apertura:a.length?suma(a):null,cierre:c.length?suma(c):null,produccion:suma(de("produccion",p.id)),merma:suma(de("merma",p.id)),teorico:y&&y.teorico!=null?y.teorico:null,dif:null,pct:null};
+  if(!x){o.real=o.apertura!=null&&o.cierre!=null?o.apertura+o.produccion-o.merma-o.cierre:null;o.estado=o.real==null?(o.apertura==null&&o.cierre==null?"Sin pesar":o.apertura==null?"Apertura pendiente":"Cierre pendiente"):o.real<0?"Revisar pesajes":p.venta?"Sin ventas de Ágora":"Solo consumo";
+    if(o.real!=null&&o.teorico!=null){o.dif=Math.round(o.teorico-o.real);o.pct=o.teorico>0?Math.round(o.dif/o.teorico*1000)/10:null;if(o.real>=0)o.estado=Math.abs(o.dif)>100&&(o.pct==null||Math.abs(o.pct)>5)?o.dif<0?"Falta":"Sobra":"Cuadra"}}
   if(o.estado==="Sin pesar"&&!o.produccion&&!o.merma)return{sin:p.nombre};
-  return{h:`<div class="tarj"><div class="fila">${punto(p)}<b>${p.nombre}</b>${sello(o.estado)}</div><div class="cuenta"><span>Consumo real</span><span>Según ventas</span><span>Diferencia</span><strong>${g(o.real)}</strong><strong>${p.venta?g(o.teorico):"—"}</strong><strong>${gs(o.dif)}</strong></div>
+  return{h:`<div class="tarj"><div class="fila">${punto(p)}<b>${esc(p.nombre)}</b>${sello(o.estado)}</div><div class="cuenta"><span>Consumo real</span><span>Según ventas</span><span>Diferencia</span><strong>${g(o.real)}</strong><strong>${p.venta?g(o.teorico):"—"}</strong><strong>${gs(o.dif)}</strong></div>
   <p class="det">${o.apertura==null?"Apertura sin pesar":g(o.apertura)+" apertura"} + ${g(o.produccion)} producción − ${g(o.merma)} merma − ${o.cierre==null?"cierre sin pesar":g(o.cierre)+" cierre"}${o.pct!=null?`. Diferencia del ${pct(o.pct).slice(2,-1)}`:""}${o.origen==="Apertura del día siguiente"?". El cierre no se pesó: se usa la apertura del día siguiente":""}${o.limpieza!=null?`. Pierde un ${String(o.limpieza).replace(".",",")} % al limpiarlo`:""}</p></div>`}}
 function vResumen(){
   const f=PROD.filter(p=>p.unidad==="g").map(fichaDia),sin=f.filter(x=>x.sin).map(x=>x.sin.toLowerCase()),v=S.datos&&S.datos.fecha===S.fecha?S.datos:null;
   let h=`<p class="intro">Si la diferencia es negativa, se gastó más de lo que explican las ventas.</p>`+f.map(x=>x.h||"").join("");
-  if(sin.length)h+=`<p class="intro">Sin pesar: ${sin.join(", ")}.</p>`;
+  if(sin.length)h+=`<p class="intro">Sin pesar: ${esc(sin.join(", "))}.</p>`;
   if(!prueba()){h+=`<button class="btn sec" data-ventas ${S.cargando?"disabled":""}>${S.cargando?"Actualizando…":"Actualizar ventas de Ágora"}</button><p class="intro" style="text-align:center">${v&&v.ventasHora?"Ventas leídas el "+v.ventasHora.slice(8,10)+"/"+v.ventasHora.slice(5,7)+" a las "+v.ventasHora.slice(11):"Todavía no se han leído las ventas de este día"}</p>`;
     if(v&&v.sinReconocer)h+=`<div class="aviso">Platos de Ágora que la app no reconoce: ${esc(v.sinReconocer)}</div>`}
-  const s=S.semana;if(s){h+=`<h2>Semana del ${s.lunes.slice(8)}/${s.lunes.slice(5,7)} al ${s.domingo.slice(8)}/${s.domingo.slice(5,7)}</h2><div class="lista">`+s.productos.filter(p=>p.venta).map(p=>{const q=PROD.find(x=>x.id===p.id);return`<div class="item">${punto(q)}<span class="n"><b>${p.nombre}</b><small>${p.dias} ${p.dias===1?"día completo":"días completos"}${p.dif!=null?`, ${gs(p.dif)}${pct(p.pct)}`:""}</small></span>${sello(p.estado)}</div>`}).join("")+"</div>"}
+  const s=S.semana;if(s){h+=`<h2>Semana del ${s.lunes.slice(8)}/${s.lunes.slice(5,7)} al ${s.domingo.slice(8)}/${s.domingo.slice(5,7)}</h2><div class="lista">`+s.productos.filter(p=>p.venta).map(p=>{return`<div class="item">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b><small>${p.dias} ${p.dias===1?"día completo":"días completos"}${p.dif!=null?`, ${gs(p.dif)}${pct(p.pct)}`:""}</small></span>${sello(p.estado)}</div>`}).join("")+"</div>"}
   return h}
 
 function irA(t){S.tab=t;pintar();scrollTo(0,0);if(t==="resumen"){const v=S.fecha===jornada()&&regs().some(r=>r.tipo==="cierre");if(v)clearTimeout(ts);(v?cargar("ventas"):Promise.resolve()).then(cargarSemana)}}
@@ -281,8 +313,9 @@ const cierreCompleto=()=>PROD.every(p=>p.unidad!=="g"||de("cierre",p.id).length)
 /* ── pesar ── */
 let W=null;
 function abrirPeso(id,tipo){
-  const p=PROD.find(x=>x.id===id),uds=p.unidad==="ud",sin=uds||tipo==="produccion"||tipo==="merma";
-  W={p,tipo,u:lee("u","g"),sin,rec:sin?"no":mesa(id)?"mesa":"",motivo:""};
+  if(cambioDia())return;
+  const p=PROD.find(x=>x.id===id);if(!p)return;const uds=p.unidad==="ud",sin=uds||tipo==="produccion"||tipo==="merma";
+  W={p,tipo,fecha:S.fecha,u:lee("u","g"),sin,rec:sin?"no":mesa(id)?"mesa":"",motivo:""};
   $("pTitulo").textContent=`${p.nombre}: ${tipo==="produccion"?"producción":tipo}`;
   $("pEtiq").textContent=uds?"Unidades abiertas":sin?"Peso sin recipiente":"Peso en la balanza, con recipiente";$("pUn").hidden=uds;$("cRec").hidden=sin;
   $("cAntes").hidden=!(tipo==="produccion"&&p.limpieza);$("cMotivo").hidden=tipo!=="merma";$("cNota").hidden=tipo!=="merma"&&tipo!=="produccion";
@@ -307,11 +340,12 @@ function guardarPeso(cero){
   if(b-t<0)return er("El recipiente pesa más que el total. Revisa el peso o el recipiente.");
   if(!cero&&b-t===0)return er("El resultado es 0.");
   if(cero&&de(W.tipo,W.p.id).length)return er("Ya hay peso anotado para este producto.");
+  if(!uds&&b-t>100000)return er(`${miles(b-t)} g es demasiado. Revisa el número.`);
   if(!uds&&b-t>20000&&W.grande!==b){W.grande=b;return er(`Son ${miles(b-t)} g. Si es correcto, pulsa Guardar otra vez.`)}
   if(uds&&b>50)return er("Son demasiadas unidades. Revisa el número.");
   if(!$("cAntes").hidden){an=leerPeso($("pAntes").value,"g");if(typeof an==="string")return er("Peso antes de limpiar: "+an);if(an!=null&&an<b-t)return er("Antes de limpiar tiene que pesar más que ya limpio.")}
   if(W.tipo==="merma"&&!W.motivo)return er("Elige el motivo.");
-  agregar({id:uid(),fecha:S.fecha,hora:madrid().hm,persona:lee("nombre",""),tipo:W.tipo,producto:W.p.id,unidad:W.p.unidad,bruto:b,recipiente:cero||uds?"":W.rec==="mesa"?"Mesa fría":W.rec==="mano"?"Otro recipiente":"Sin recipiente",tara:t,neto:b-t,antes:an,motivo:W.motivo,nota:$("pNota").value.trim()});
+  agregar({id:uid(),fecha:W.fecha,hora:madrid().hm,persona:lee("nombre",""),tipo:W.tipo,producto:W.p.id,unidad:W.p.unidad,bruto:b,recipiente:cero||uds?"":W.rec==="mesa"?"Mesa fría":W.rec==="mano"?"Otro recipiente":"Sin recipiente",tara:t,neto:b-t,antes:an,motivo:W.motivo,nota:$("pNota").value.trim()});
   if(!cero&&!uds)pon("u",W.u);
   tostar(`${W.p.nombre}: ${uds?b+" ud":g(b-t)}`);pintar();return true}
 
@@ -324,18 +358,37 @@ $("jTara").oninput=()=>{A.rec="";$("jError").textContent="";pintarAjuste()};
 $("fAjuste").onsubmit=e=>{e.preventDefault();const t=leerPeso($("jTara").value,"g");
   if(typeof t!=="number")return $("jError").textContent=t||"Escribe el peso del recipiente. Si no tiene, escribe 0.";
   if(t>A.r.bruto)return $("jError").textContent="El recipiente no puede pesar más que el total.";
-  if(t!==(A.r.tara||0)){ajustar({ajuste:A.r.id,tara:t,recipiente:A.rec?"Mesa fría":t?"Otro recipiente":"Sin recipiente",persona:lee("nombre",""),marca:madrid().f.slice(8)+"/"+madrid().f.slice(5,7)+" "+madrid().hm});tostar("Recipiente ajustado")}
+  if(t!==(A.r.tara||0)){ajustar({k:uid(),fecha:A.r.fecha,ajuste:A.r.id,tara:t,recipiente:A.rec?"Mesa fría":t?"Otro recipiente":"Sin recipiente",persona:lee("nombre",""),marca:madrid().f.slice(8)+"/"+madrid().f.slice(5,7)+" "+madrid().hm});tostar("Recipiente ajustado")}
   $("dAjuste").close()};
 
 /* ── recipientes y ajustes ── */
-function pintarRec(){$("rError").textContent="";$("aLista").innerHTML=PROD.filter(p=>p.unidad==="g").map(p=>`<label class="item rec" for="rec-${p.id}">${punto(p)}<span class="n"><b>${p.nombre}</b></span><input class="num" id="rec-${p.id}" inputmode="numeric" autocomplete="off" placeholder="0" value="${mesa(p.id)?mesa(p.id).peso:""}"><span>g</span></label>`).join("");$("aConex").hidden=!!SERVIDOR;$("uUrl").value=lee("url","")}
+function pintarRec(){$("rError").textContent="";$("aLista").innerHTML=PROD.filter(p=>p.unidad==="g").map(p=>`<label class="item rec" for="rec-${p.id}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b></span><input class="num" id="rec-${p.id}" inputmode="numeric" autocomplete="off" placeholder="0" value="${mesa(p.id)?mesa(p.id).peso:""}"><span>g</span></label>`).join("");pintarProd();$("aConex").hidden=!!SERVIDOR;$("uUrl").value=lee("url","")}
+function pintarProd(){const l=S.catalogo;$("fProd").hidden=!l;
+  $("aProd").innerHTML=l?[...l].sort((a,b)=>b.activo-a.activo).map(p=>`<div class="item prod ${p.activo?"":"no"}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b><small>${p.activo?p.unidad==="ud"?"Por unidades":p.venta?"Se compara con las ventas":"Solo consumo":"Fuera del control"}</small></span><button type="button" class="aj" data-${p.activo?"quitar":"activar"}="${esc(p.id)}" aria-label="${p.activo?"Quitar":"Volver a poner"} ${esc(p.nombre)}">${p.activo?"Quitar":"Volver a poner"}</button></div>`).join(""):'<p class="vacio" style="margin:0">Para cambiar la lista hace falta conexión y la última versión del script de Google.</p>'}
+let ocupado=false;
+async function cambiarProd(op,id,mas){
+  if(ocupado)return false;const p=(S.catalogo||[]).find(x=>x.id===id);
+  if(op==="quitar"&&!confirm(`¿Quitar ${p.nombre} del control desde hoy? Lo que ya se haya pesado sigue guardado en la hoja.`))return false;
+  ocupado=true;$("oError").textContent="";$("oBoton").disabled=true;
+  try{await enviar();const d=await api("producto",{op,id,fecha:jornada(),...mas});turno++;S.cargando=false;const f=S.fecha;recibir(d);if(f!==d.fecha){S.datos=lee("dia."+f,null)}
+    const esc0=Object.fromEntries([...$("aLista").querySelectorAll("input")].map(i=>[i.id,i.value]));pintar();pintarRec();Object.keys(esc0).forEach(k=>{if($(k))$(k).value=esc0[k]}); // no perder pesos a medio escribir
+    tostar(op==="quitar"?`${p.nombre} ya no figura en el control`:"Agregado al control");return true}
+  catch(e){$("oError").textContent=e.servidor?e.message:"Hace falta conexión para cambiar los productos.";return false}
+  finally{ocupado=false;$("oBoton").disabled=false}}
+$("oUnidad").onchange=()=>{$("oPeso").hidden=$("oUnidad").value==="ud"};
+$("oNombre").oninput=()=>{$("oError").textContent=""};
+$("fProd").onsubmit=async e=>{e.preventDefault();const nombre=$("oNombre").value.trim();if(!nombre)return $("oError").textContent="Escribe el nombre.";
+  if(await cambiarProd("agregar",null,{nombre,unidad:$("oUnidad").value,venta:$("oVenta").checked,limpieza:$("oLimp").checked}))$("oNombre").value=""};
 async function guardarRec(l){
-  if(!prueba()){try{l=(await api("recipientes",{lista:l})).recipientes}catch(e){$("rError").textContent=e.servidor?e.message:"Hace falta conexión para cambiar los recipientes.";return false}}
+  if(!prueba()){try{l=(await api("recipiente",{cambios:l})).recipientes}catch(e){$("rError").textContent=e.servidor?e.message:"Hace falta conexión para cambiar los recipientes.";return false}}
   S.rec=l;pon("rec",l);$("rError").textContent="";return true}
 
 /* ── entrar y salir ── */
 function salir(msg){document.querySelectorAll("dialog[open]").forEach(d=>d.close());$("app").hidden=true;$("entrar").hidden=false;$("eNombre").value=lee("nombre","");$("eError").textContent=msg||""}
-function empezar(){$("entrar").hidden=true;$("app").hidden=false;S.fecha=jornada();const h=madrid().h;S.tab=h>=5&&h<13?"apertura":h>=21||h<5?"cierre":"produccion";S.datos=lee("dia."+S.fecha,null);pintar();cargar()}
+/* La app se queda abierta de un día para otro: si estaba en "hoy", pasa al nuevo día */
+function cambioDia(){const j=jornada();if(j===S.hoy)return false;const estaba=S.fecha===S.hoy;S.hoy=j;
+  if(!estaba){pintar();return false}document.querySelectorAll("dialog[open]").forEach(d=>d.close());empezar();tostar("Ha empezado un nuevo día");return true}
+function empezar(){$("entrar").hidden=true;$("app").hidden=false;S.fecha=S.hoy=jornada();S.semana=null;limpiarDias();const h=madrid().h;S.tab=h>=5&&h<13?"apertura":h>=21||h<5?"cierre":"produccion";S.datos=lee("dia."+S.fecha,null);pintar();cargar()}
 $("fEntrar").onsubmit=e=>{e.preventDefault();const n=$("eNombre").value.trim();if(!n)return $("eError").textContent="Escribe tu nombre.";pon("nombre",n);empezar()};
 
 /* ── eventos ── */
@@ -343,6 +396,8 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if("cerrar"in d)b.closest("dialog").close();
   else if(d.tab)irA(d.tab);
+  else if("visto"in d){pon("rechazados",[]);pintar()}
+  else if(d.quitar||d.activar)cambiarProd(d.quitar?"quitar":"activar",d.quitar||d.activar);
   else if(d.pesar)abrirPeso(d.pesar,d.tipo);
   else if("ventas"in d)cargar("ventas").then(cargarSemana);
   else if(d.ajustar)abrirAjuste(d.ajustar);
@@ -360,13 +415,16 @@ function ir(n){const f=mas(S.fecha,n);if(f>jornada())return;S.fecha=f;S.semana=n
 $("bAjustes").onclick=()=>{pintarRec();$("dAjustes").showModal()};
 $("fRec").oninput=()=>{$("rError").textContent=""};
 $("fRec").onsubmit=async e=>{e.preventDefault();const l=[];
-  for(const p of PROD.filter(x=>x.unidad==="g")){const v=leerPeso($("rec-"+p.id).value,"g");if(typeof v==="string"||v>=20000){$("rec-"+p.id).focus();return $("rError").textContent=`${p.nombre}: ${typeof v==="string"?v:"es demasiado peso, revísalo."}`}if(v)l.push({id:p.id,nombre:p.nombre,peso:v})}
+  for(const p of PROD.filter(x=>x.unidad==="g")){const v=leerPeso($("rec-"+p.id).value,"g");if(typeof v==="string"||v>=20000){$("rec-"+p.id).focus();return $("rError").textContent=`${p.nombre}: ${typeof v==="string"?v:"es demasiado peso, revísalo."}`}const m=mesa(p.id);if((v||0)!==(m?m.peso:0))l.push({id:p.id,nombre:p.nombre,peso:v||0})}
+  if(!l.length)return $("dAjustes").close();
   $("rGuardar").disabled=true;const ok=await guardarRec(l);$("rGuardar").disabled=false;if(ok){$("dAjustes").close();tostar("Pesos guardados");pintar()}};
 $("fUrl").onsubmit=e=>{e.preventDefault();const u=$("uUrl").value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return $("uError").textContent="Tiene que empezar por https://script.google.com/ y terminar en /exec";pon("url",u);S.rec=[];S.datos=null;salir("Conectado con Google.")};
 $("bSalir").onclick=()=>salir();
 addEventListener("online",()=>{if(!$("app").hidden)cargar()});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("app").hidden&&!document.querySelector("dialog[open]"))cargar()});
-setInterval(()=>{if(cola().length)enviar().then(()=>{if(!cola().length&&!$("dPeso").open)cargar()})},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("app").hidden&&!cambioDia()&&!document.querySelector("dialog[open]"))cargar()});
+/* Cada 30 s envía lo pendiente y trae lo que hayan anotado los demás dispositivos */
+setInterval(()=>{if($("app").hidden||prueba())return;if(document.hidden||document.querySelector("dialog[open]")){if(cola().length)enviar();return}
+  if(!cambioDia()&&!S.cargando)cargar("",true)},30000);
 if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(lee("nombre",""))empezar();else salir();
 </script>

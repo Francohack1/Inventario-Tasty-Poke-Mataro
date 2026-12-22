@@ -20,16 +20,18 @@ const AVISO_PCT = 5;      // Aviso si la desviación pasa de este %
 const AVISO_GRAMOS = 100; // ...y además de estos gramos (evita avisos por ruido de balanza)
 
 // venta:true = se compara con Ágora. El aguacate todavía no (falta la lista de recetas que lo llevan).
-const PRODUCTOS = [
+// Lista inicial. Después manda la hoja Productos, que se cambia desde Configuración en la app.
+// baja = primer día en que ya no figura en el control. Lo pesado antes se conserva.
+const PRODUCTOS_BASE = [
   { id: "salmon", nombre: "Salmón", unidad: "g", venta: true, limpieza: true },
   { id: "atun", nombre: "Atún", unidad: "g", venta: true, limpieza: true },
   { id: "pollo", nombre: "Pollo", unidad: "g", venta: true },
   { id: "heura", nombre: "Heura", unidad: "g", venta: true },
   { id: "langostino", nombre: "Langostino", unidad: "g", venta: true },
   { id: "aguacate", nombre: "Aguacate", unidad: "g", venta: false },
-  { id: "mango", nombre: "Mango", unidad: "ud", venta: false },
-  { id: "edamame", nombre: "Edamame", unidad: "ud", venta: false },
-  { id: "wakame", nombre: "Wakame", unidad: "ud", venta: false }
+  { id: "mango", nombre: "Mango", unidad: "ud", venta: false, baja: "2026-12-22" },
+  { id: "edamame", nombre: "Edamame", unidad: "ud", venta: false, baja: "2026-12-22" },
+  { id: "wakame", nombre: "Wakame", unidad: "ud", venta: false, baja: "2026-12-22" }
 ];
 const TIPOS = ["apertura", "produccion", "merma", "cierre"];
 
@@ -38,7 +40,8 @@ const HOJAS = {
   Diario: ["Clave", "Fecha", "Producto", "Apertura (g)", "Producción (g)", "Merma (g)", "Cierre (g)", "Consumo real (g)", "Ventas Ágora (g)", "Diferencia (g)", "Diferencia (%)", "Cambio en la noche (g)", "Pérdida al limpiar (%)", "Origen del cierre", "Estado"],
   Semanal: ["Clave", "Semana desde", "Producto", "Días completos", "Consumo real (g)", "Ventas Ágora (g)", "Diferencia (g)", "Diferencia (%)", "Merma (g)", "Estado"],
   Ventas: ["Clave", "Fecha", "Producto", "Gramos", "Raciones", "Actualizado", "Sin reconocer"],
-  Recipientes: ["ID", "Nombre", "Peso (g)"]
+  Recipientes: ["ID", "Nombre", "Peso (g)"],
+  Productos: ["ID", "Nombre", "Unidad", "Comparar con ventas", "Pesar antes de limpiar", "Alta", "Baja desde"]
 };
 
 /* ───────────── Instalación ───────────── */
@@ -56,19 +59,7 @@ function instalar() {
     p.setProperty("HOJA_ID", ss.getId());
   }
   ss.setSpreadsheetTimeZone(ZONA);
-  Object.keys(HOJAS).forEach(function (n) {
-    let h = ss.getSheetByName(n);
-    if (h) return;
-    h = ss.insertSheet(n);
-    const cab = HOJAS[n];
-    h.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight("bold").setBackground("#1D4E3F").setFontColor("#FFFFFF");
-    h.setFrozenRows(1);
-    // Texto en claves, fechas y horas para que Google no las convierta
-    cab.forEach(function (c, i) {
-      if (/^(ID|Clave|Fecha|Hora|Semana desde|Actualizado)$/.test(c)) h.getRange(1, i + 1, h.getMaxRows(), 1).setNumberFormat("@");
-    });
-    if (cab[0] === "ID" && n === "Registros" || cab[0] === "Clave") h.hideColumns(1);
-  });
+  Object.keys(HOJAS).forEach(function (n) { crearHoja(ss, n); });
   ["Hoja 1", "Hoja1", "Sheet1"].forEach(function (n) { const h = ss.getSheetByName(n); if (h) ss.deleteSheet(h); });
 
   ScriptApp.getProjectTriggers().forEach(function (t) {
@@ -79,6 +70,21 @@ function instalar() {
 
   Logger.log("Hoja: " + ss.getUrl());
   probarAgora();
+}
+
+function crearHoja(ss, n) {
+  let h = ss.getSheetByName(n);
+  if (h) return h;
+  h = ss.insertSheet(n);
+  const cab = HOJAS[n];
+  h.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight("bold").setBackground("#1D4E3F").setFontColor("#FFFFFF");
+  h.setFrozenRows(1);
+  // Texto en claves, fechas y horas para que Google no las convierta
+  cab.forEach(function (c, i) {
+    if (/^(ID|Clave|Fecha|Hora|Semana desde|Actualizado|Alta|Baja desde)$/.test(c)) h.getRange(1, i + 1, h.getMaxRows(), 1).setNumberFormat("@");
+  });
+  if (cab[0] === "ID" && n === "Registros" || cab[0] === "Clave") h.hideColumns(1);
+  return h;
 }
 
 /** Comprueba que Google puede leer las ventas de ayer en Ágora. */
@@ -96,7 +102,7 @@ function probarAgora() {
 function doGet() { return salida({ ok: true, app: "proteina" }); }
 
 function doPost(e) {
-  let d;
+  let d; _productos = null;
   try { d = JSON.parse(e.postData.contents); } catch (x) { return salida({ ok: false, error: "Petición no válida" }); }
   try {
     if (d.accion === "estado") return salida(estado(fechaValida(d.fecha)));
@@ -109,6 +115,8 @@ function doPost(e) {
     if (d.accion === "guardar") { conBloqueo(function () { guardar(d.registros || []); }); return salida({ ok: true }); }
     if (d.accion === "tara") { conBloqueo(function () { ajustarRecipiente(d); }); return salida({ ok: true }); }
     if (d.accion === "recipientes") { conBloqueo(function () { guardarRecipientes(d.lista || []); }); return salida({ ok: true, recipientes: leerRecipientes() }); }
+    if (d.accion === "recipiente") { conBloqueo(function () { cambiarRecipientes(d.cambios || []); }); return salida({ ok: true, recipientes: leerRecipientes() }); }
+    if (d.accion === "producto") { const f = fechaValida(d.fecha); conBloqueo(function () { cambiarProducto(d, f); }); return salida(estado(f)); }
     return salida({ ok: false, error: "Acción desconocida" });
   } catch (x) {
     return salida({ ok: false, error: x.message });
@@ -118,7 +126,9 @@ function doPost(e) {
 function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function prop(k) { return PropertiesService.getScriptProperties().getProperty(k) || ""; }
 function conBloqueo(fn) {
-  const l = LockService.getScriptLock(); l.waitLock(20000);
+  // Varios dispositivos a la vez: se guarda de uno en uno. Si no llega el turno, la app reintenta sola.
+  const l = LockService.getScriptLock();
+  try { l.waitLock(30000); } catch (x) { throw new Error("Otro dispositivo está guardando. Se reintenta solo."); }
   try { fn(); SpreadsheetApp.flush(); } finally { l.releaseLock(); }
 }
 
@@ -142,7 +152,56 @@ function leerRegistros(desde, hasta) {
       bruto: numero(r[7]), recipiente: String(r[8]), tara: numero(r[9]), neto: Number(r[10]), antes: numero(r[11]), motivo: String(r[12]), nota: String(r[13]), anulado: String(r[14]), ajustes: String(r[15]) };
   }).filter(function (r) { return r.fecha >= desde && r.fecha <= hasta && !r.anulado; });
 }
-function idProducto(nombre) { const p = PRODUCTOS.filter(function (x) { return x.nombre === nombre; })[0]; return p ? p.id : String(nombre); }
+
+/* ───────────── Productos ───────────── */
+
+let _productos = null;
+function productos() {
+  if (_productos) return _productos;
+  const f = hoja("Productos") ? filas("Productos").filter(function (r) { return r[0] && r[1]; }) : [];
+  _productos = f.length ? f.map(function (r) {
+    return { id: String(r[0]), nombre: String(r[1]), unidad: r[2] === "ud" ? "ud" : "g", venta: r[3] === "Sí", limpieza: r[4] === "Sí", alta: texto(r[5]), baja: texto(r[6]) };
+  }) : PRODUCTOS_BASE;
+  return _productos;
+}
+function visible(p, f) { return (!p.alta || f >= p.alta) && (!p.baja || f < p.baja); }
+function visiblesEn(f) { return productos().filter(function (p) { return visible(p, f); }); }
+function sinTildes(t) { return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+
+/** Cambia un solo producto cada vez, así dos dispositivos no se pisan. */
+function cambiarProducto(d, fecha) {
+  _productos = null;
+  const lista = productos().map(function (p) { return Object.assign({}, p); });
+  let p = lista.filter(function (x) { return x.id === d.id; })[0];
+  if (d.op === "agregar") {
+    const nombre = String(d.nombre || "").replace(/\s+/g, " ").trim(), clave = sinTildes(nombre);
+    if (nombre.length < 2 || nombre.length > 30 || !/^[a-zñ0-9][a-zñ0-9 .'-]*$/.test(clave)) throw new Error("Nombre no válido: usa entre 2 y 30 letras o números");
+    p = lista.filter(function (x) { return sinTildes(x.nombre) === clave; })[0];
+    if (p && !p.baja) throw new Error(p.nombre + " ya está en el control");
+    if (p) p.baja = ""; // ya existió: vuelve con su historial
+    else {
+      if (lista.length >= 40) throw new Error("Hay demasiados productos");
+      const ud = d.unidad === "ud";
+      p = { id: "p-" + clave.replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString(36), nombre: nombre, unidad: ud ? "ud" : "g", venta: !ud && !!d.venta, limpieza: !ud && !!d.limpieza, alta: fecha, baja: "" };
+      lista.push(p);
+    }
+  } else if (!p) throw new Error("No se encontró ese producto");
+  else if (d.op === "activar") p.baja = "";
+  else if (d.op === "quitar") {
+    if (p.baja) return; // ya lo quitó otro dispositivo
+    if (lista.filter(function (x) { return !x.baja; }).length < 2) throw new Error("Tiene que quedar al menos un producto");
+    p.baja = fecha;
+  } else throw new Error("Acción desconocida");
+
+  const h = crearHoja(SpreadsheetApp.openById(prop("HOJA_ID")), "Productos");
+  asegurarFilas(h, lista.length);
+  h.getRange(2, 1, lista.length, 7).setValues(lista.map(function (x) { return [x.id, x.nombre, x.unidad, x.venta ? "Sí" : "No", x.limpieza ? "Sí" : "No", x.alta || "", x.baja || ""]; }));
+  SpreadsheetApp.flush(); _productos = null;
+  if (p.baja) filas("Diario").forEach(function (r, i) { if (r[2] === p.nombre && texto(r[1]) >= p.baja) hoja("Diario").getRange(i + 2, 15).setValue("Quitado del control"); });
+  else recalcular(fecha);
+}
+
+function idProducto(nombre) { const p = productos().filter(function (x) { return x.nombre === nombre; })[0]; return p ? p.id : String(nombre); }
 
 function guardar(lista) {
   if (!lista.length) return;
@@ -152,7 +211,7 @@ function guardar(lista) {
   lista.forEach(function (r) {
     const id = String(r.id || "").slice(0, 60);
     if (!id || ya[id]) return; // reenvío de algo ya guardado
-    const p = PRODUCTOS.filter(function (x) { return x.id === r.producto; })[0];
+    const p = productos().filter(function (x) { return x.id === r.producto; })[0];
     if (!p || TIPOS.indexOf(r.tipo) < 0) throw new Error("Registro no válido");
     const f = fechaValida(r.fecha);
     let bruto = numero(r.bruto), tara = numero(r.tara) || 0, neto;
@@ -214,6 +273,15 @@ function escribirPorClave(n, nuevas) {
 function leerRecipientes() {
   return filas("Recipientes").map(function (r) { return { id: String(r[0]), nombre: String(r[1]), peso: Number(r[2]) }; }).filter(function (r) { return r.nombre; });
 }
+/** Cambia solo los recipientes indicados (peso 0 = borrar) y respeta lo que haya puesto otro dispositivo. */
+function cambiarRecipientes(cambios) {
+  const m = leerRecipientes();
+  cambios.forEach(function (c) {
+    const i = m.map(function (r) { return r.id; }).indexOf(String(c.id)), n = { id: c.id, nombre: c.nombre, peso: Number(c.peso) };
+    if (n.peso === 0) { if (i >= 0) m.splice(i, 1); } else if (i >= 0) m[i] = n; else m.push(n);
+  });
+  guardarRecipientes(m);
+}
 function guardarRecipientes(lista) {
   const v = lista.slice(0, 60).map(function (r) {
     const peso = Number(r.peso);
@@ -247,7 +315,7 @@ function pedirVentas(fecha) {
 function actualizarVentas(fecha) {
   const v = pedirVentas(fecha), ahora = Utilities.formatDate(new Date(), ZONA, "yyyy-MM-dd HH:mm");
   conBloqueo(function () {
-    escribirPorClave("Ventas", PRODUCTOS.filter(function (p) { return p.venta; }).map(function (p) {
+    escribirPorClave("Ventas", visiblesEn(fecha).filter(function (p) { return p.venta; }).map(function (p) {
       return [fecha + "|" + p.id, fecha, p.nombre, Math.round(v.gramos[p.id]), v.raciones[p.id], ahora, limpio(v.sin.join(", "), 400)];
     }));
   });
@@ -268,6 +336,11 @@ function tamano(n) {
   return "";
 }
 function proteinaDe(n) {
+  // Proteínas agregadas desde la app: se reconocen por su nombre, primero la más larga
+  const t = sinTildes(n), propias = productos().filter(function (p) {
+    return p.venta && !PRODUCTOS_BASE.some(function (b) { return b.id === p.id; }) && new RegExp("(^|[^a-z0-9])" + sinTildes(p.nombre).replace(/[.*+?^$()|[\]{}\\-]/g, "\\$&") + "([^a-z0-9]|$)").test(t);
+  }).sort(function (a, b) { return b.nombre.length - a.nombre.length; });
+  if (propias.length) return propias[0].id;
   if (/ahumad|smoked/i.test(n)) return "";
   const m = [[/salm[oó]n/i, "salmon"], [/at[uú]n/i, "atun"], [/pollo/i, "pollo"], [/heura/i, "heura"], [/langostino/i, "langostino"]];
   for (let i = 0; i < m.length; i++) if (m[i][0].test(n)) return m[i][1];
@@ -276,8 +349,8 @@ function proteinaDe(n) {
 /** Reglas del escandallo: 50/70/100 g; Diseña tu poke, media ración por proteína; extra, 70 g; cambio en especialidad, sustituye. */
 function gramosTeoricos(datos) {
   const g = {}, rac = {}, sin = {};
-  PRODUCTOS.forEach(function (p) { if (p.venta) { g[p.id] = 0; rac[p.id] = 0; } });
-  function suma(id, gramos, q) { g[id] += gramos * q; rac[id] += q; }
+  productos().forEach(function (p) { if (p.venta) { g[p.id] = 0; rac[p.id] = 0; } });
+  function suma(id, gramos, q) { if (!(id in g)) return; g[id] += gramos * q; rac[id] += q; }
   (datos.Invoices || []).forEach(function (f) {
     (f.InvoiceItems || []).forEach(function (t) {
       (t.Lines || []).forEach(function (l) {
@@ -312,13 +385,13 @@ function gramosTeoricos(datos) {
 /* ───────────── Cálculo del día y de la semana ───────────── */
 
 /** Diferencia = ventas − consumo real. Negativa = falta producto. */
-function calcularDia(fecha, regs, ventas) {
+function calcularDia(fecha, regs, ventas) { // solo los productos que figuran ese día
   const ayer = sumarDias(fecha, -1), manana = sumarDias(fecha, 1);
   function s(f, tipo, id) {
     const l = regs.filter(function (r) { return r.fecha === f && r.tipo === tipo && r.producto === id; });
     return l.length ? l.reduce(function (a, r) { return a + r.neto; }, 0) : null;
   }
-  return PRODUCTOS.map(function (p) {
+  return visiblesEn(fecha).map(function (p) {
     const o = { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta };
     o.produccion = s(fecha, "produccion", p.id) || 0;
     if (p.unidad !== "g") return o;
@@ -362,7 +435,7 @@ function recalcular(fecha) {
 function estado(fecha) {
   const regs = leerRegistros(sumarDias(fecha, -1), sumarDias(fecha, 1)), v = leerVentas(fecha, fecha)[fecha];
   const personas = {}; regs.forEach(function (r) { personas[r.persona] = 1; });
-  return { ok: true, fecha: fecha, productos: PRODUCTOS, recipientes: leerRecipientes(), registros: regs.filter(function (r) { return r.fecha === fecha; }),
+  return { ok: true, fecha: fecha, productos: visiblesEn(fecha), catalogo: productos().map(function (p) { return { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, activo: !p.baja }; }), recipientes: leerRecipientes(), registros: regs.filter(function (r) { return r.fecha === fecha; }),
     dia: calcularDia(fecha, regs, v), ventasHora: v ? v.hora : "", sinReconocer: v ? v.sin : "", personas: Object.keys(personas) };
 }
 
@@ -371,11 +444,12 @@ function calcularSemana(lunes) {
   const fin = sumarDias(lunes, 6), regs = leerRegistros(sumarDias(lunes, -1), sumarDias(fin, 1)), ventas = leerVentas(lunes, fin);
   const dias = []; for (let i = 0; i < 7; i++) { const f = sumarDias(lunes, i); dias.push({ fecha: f, filas: calcularDia(f, regs, ventas[f]) }); }
   const sin = {}; Object.keys(ventas).forEach(function (f) { if (ventas[f].sin) ventas[f].sin.split(", ").forEach(function (x) { sin[x] = 1; }); });
-  const productos = PRODUCTOS.map(function (p, i) {
-    const o = { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, dias: 0, real: null, teorico: null, merma: 0, produccion: 0, limpieza: null, noche: 0 };
+  const lista = productos().filter(function (p) { return dias.some(function (d) { return visible(p, d.fecha); }); }).map(function (p) {
+    const o = { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, dias: 0, posibles: 0, real: null, teorico: null, merma: 0, produccion: 0, limpieza: null, noche: 0 };
     const limp = [];
     dias.forEach(function (d) {
-      const x = d.filas[i]; o.produccion += x.produccion; if (p.unidad !== "g") return;
+      const x = d.filas.filter(function (y) { return y.id === p.id; })[0]; if (!x) return;
+      o.posibles++; o.produccion += x.produccion; if (p.unidad !== "g") return;
       o.merma += x.merma; if (x.noche != null) o.noche += x.noche; if (x.limpieza != null) limp.push(x.limpieza);
       if (x.real == null || x.real < 0 || (p.venta && x.teorico == null)) return;
       o.dias++; o.real = (o.real || 0) + x.real; if (p.venta) o.teorico = (o.teorico || 0) + x.teorico;
@@ -384,7 +458,7 @@ function calcularSemana(lunes) {
     if (p.unidad === "g") { comparar(o); if (!o.dias) o.estado = "Sin días completos"; }
     return o;
   });
-  return { lunes: lunes, domingo: fin, productos: productos, sinReconocer: Object.keys(sin),
+  return { lunes: lunes, domingo: fin, productos: lista, sinReconocer: Object.keys(sin),
     dias: dias.map(function (d) { return { fecha: d.fecha, filas: d.filas.filter(function (x) { return x.venta; }).map(function (x) { return { id: x.id, dif: x.dif, pct: x.pct, estado: x.estado }; }) }; }) };
 }
 
@@ -433,11 +507,11 @@ function correoHtml(s, fallo, url) {
   const th = 'style="padding:8px 10px;text-align:right;font-size:12px;color:#5b6b63;border-bottom:2px solid #1D4E3F"', td = 'style="padding:9px 10px;text-align:right;border-bottom:1px solid #E4EFE9;white-space:nowrap"';
   const izq = function (x) { return x.replace("text-align:right", "text-align:left"); };
   const color = { "Falta": "#B3261E", "Sobra": "#8A5A00", "Cuadra": "#1D6B4F" };
-  const prot = s.productos.filter(function (p) { return p.venta; }), agu = s.productos.filter(function (p) { return p.id === "aguacate"; })[0], uds = s.productos.filter(function (p) { return p.unidad === "ud"; });
+  const prot = s.productos.filter(function (p) { return p.venta; }), solos = s.productos.filter(function (p) { return p.unidad === "g" && !p.venta && p.real != null; }), uds = s.productos.filter(function (p) { return p.unidad === "ud"; });
   let h = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1c2723;max-width:640px"><h2 style="color:#1D4E3F;margin:0 0 4px">Control de proteína</h2><p style="margin:0 0 16px;color:#5b6b63">Semana del ' + dm(s.lunes) + " al " + dm(s.domingo) + "</p>";
   h += '<table cellspacing="0" style="border-collapse:collapse;width:100%"><tr><th ' + izq(th) + ">Producto</th><th " + th + ">Días</th><th " + th + ">Consumo real</th><th " + th + ">Según ventas</th><th " + th + ">Diferencia</th><th " + izq(th) + ">Estado</th></tr>";
   prot.forEach(function (p) {
-    h += "<tr><td " + izq(td) + "><b>" + p.nombre + "</b></td><td " + td + ">" + p.dias + "/7</td><td " + td + ">" + (p.real == null ? "—" : kg(p.real)) + "</td><td " + td + ">" + (p.teorico == null ? "—" : kg(p.teorico)) + "</td><td " + td + ">" + (p.dif == null ? "—" : kgs(p.dif) + (p.pct == null ? "" : " (" + pc(p.pct) + ")")) + "</td><td " + izq(td) + '><b style="color:' + (color[p.estado] || "#5b6b63") + '">' + p.estado + "</b></td></tr>";
+    h += "<tr><td " + izq(td) + "><b>" + esc(p.nombre) + "</b></td><td " + td + ">" + p.dias + "/" + p.posibles + "</td><td " + td + ">" + (p.real == null ? "—" : kg(p.real)) + "</td><td " + td + ">" + (p.teorico == null ? "—" : kg(p.teorico)) + "</td><td " + td + ">" + (p.dif == null ? "—" : kgs(p.dif) + (p.pct == null ? "" : " (" + pc(p.pct) + ")")) + "</td><td " + izq(td) + '><b style="color:' + (color[p.estado] || "#5b6b63") + '">' + p.estado + "</b></td></tr>";
   });
   h += '</table><p style="font-size:12px;color:#5b6b63">Diferencia negativa = se gastó más de lo que explican las ventas. Solo se suman los días con apertura, cierre y ventas de Ágora.</p>';
   const notas = [];
@@ -445,10 +519,10 @@ function correoHtml(s, fallo, url) {
   const mermas = s.productos.filter(function (p) { return p.unidad === "g" && p.merma > 0; });
   if (mermas.length) notas.push("Merma anotada: " + mermas.map(function (p) { return p.nombre.toLowerCase() + " " + kg(p.merma); }).join(", ") + ".");
   s.productos.forEach(function (p) { if (p.unidad === "g" && Math.abs(p.noche) > AVISO_GRAMOS) notas.push(p.nombre + ": entre el cierre y la apertura siguiente hay " + kgs(p.noche) + " en la semana."); });
-  if (agu && agu.real != null) notas.push("Aguacate: " + kg(agu.real) + " consumidos en " + agu.dias + " días.");
+  solos.forEach(function (p) { notas.push(p.nombre + ": " + kg(p.real) + " consumidos en " + p.dias + " días."); });
   if (uds.some(function (p) { return p.produccion; })) notas.push("Unidades abiertas: " + uds.map(function (p) { return p.nombre.toLowerCase() + " " + p.produccion; }).join(", ") + ".");
-  const incompletos = prot.filter(function (p) { return p.dias < 7; });
-  if (incompletos.length) notas.push("Faltan días completos: " + incompletos.map(function (p) { return p.nombre.toLowerCase() + " " + (7 - p.dias); }).join(", ") + ".");
+  const incompletos = prot.filter(function (p) { return p.dias < p.posibles; });
+  if (incompletos.length) notas.push("Faltan días completos: " + incompletos.map(function (p) { return p.nombre.toLowerCase() + " " + (p.posibles - p.dias); }).join(", ") + ".");
   if (s.sinReconocer.length) notas.push("Platos de Ágora que la app no reconoce y no están bien contados: " + s.sinReconocer.join(", ") + ".");
   if (fallo) notas.push("Ágora no respondió para algún día (" + fallo + ").");
   if (notas.length) h += "<ul style=\"padding-left:18px;line-height:1.6\"><li>" + notas.map(esc).join("</li><li>") + "</li></ul>";
