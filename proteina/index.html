@@ -150,6 +150,8 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
     <div id="oPeso"><label class="marca"><input type="checkbox" id="oVenta" checked>Comparar con las ventas de Ágora. Busca este nombre en los platos y extras</label><label class="marca"><input type="checkbox" id="oLimp">Se pesa también antes de limpiar</label></div>
     <button class="btn sec" id="oBoton">Agregar</button></form>
   <div id="aConex"><h2 style="margin-top:26px">Conexión con Google</h2><form id="fUrl"><div class="campo"><label for="uUrl">URL de la aplicación web</label><input id="uUrl" type="url" autocomplete="off" placeholder="https://script.google.com/…/exec"></div><p class="error" id="uError" role="alert"></p><button class="btn sec">Conectar</button></form></div>
+  <h2 style="margin-top:26px">Compartir la app</h2><p class="intro" style="margin-top:0">Envía el enlace a tu equipo. Al abrirlo, cada persona escribe su nombre y ya puede pesar. Compártelo solo con ellos: quien lo tenga puede ver y anotar pesajes.</p>
+  <button type="button" class="btn sec" id="bCompartir">Compartir enlace</button><p class="intro" id="cEstado" role="status" style="text-align:center"></p>
   <button class="btn txt" id="bSalir" style="margin-top:12px">Cambiar de persona</button>
 </div></dialog>
 <dialog id="dAyuda" aria-labelledby="yTitulo"><div class="hoja ayuda">
@@ -183,7 +185,7 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
     <p>Para descartarlo entero, pulsa «Corregir» y después «Anular este pesaje». Deja de contar y también queda anotado. Si te equivocas, se recupera borrando el nombre en la columna «Anulado por» de la pestaña Registros.</p>
     <p>La app pregunta antes de guardar si el peso es muy distinto de lo habitual o si otra persona acaba de anotar casi lo mismo.</p></details>
   <details><summary>Recipientes y productos</summary>
-    <p>En Configuración se guarda el peso vacío de cada recipiente, que se descuenta en apertura y cierre. Si cambias un peso, vale para los pesajes nuevos; los anteriores conservan el que tenían. Si un producto se pesa siempre sin recipiente, pulsa «No lleva recipiente». También se agregan o quitan productos. Lo que quites deja de figurar desde ese día y conserva su historial.</p></details>
+    <p>En Configuración se guarda el peso vacío de cada recipiente, que se descuenta en apertura y cierre. Si cambias un peso, vale para los pesajes nuevos; los anteriores conservan el que tenían. Si un producto se pesa siempre sin recipiente, pulsa «No lleva recipiente». También se agregan o quitan productos, y se comparte el enlace de la app. Lo que quites deja de figurar desde ese día y conserva su historial.</p></details>
 </div></dialog>
 <dialog id="dAjuste" aria-labelledby="jTitulo"><form class="hoja" id="fAjuste" novalidate>
   <div class="fila"><h2 id="jTitulo"></h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -493,8 +495,12 @@ $("pOtro").onclick=()=>{if(guardarPeso()){limpiar();$("pBruto").focus()}};
 $("pCero").onclick=()=>{if($("dPeso").open&&guardarPeso(true))trasGuardar()};
 $("bAntes").onclick=()=>ir(-1);$("bDespues").onclick=()=>ir(1);
 function ir(n){const f=mas(S.fecha,n);if(f>jornada())return;S.fecha=f;S.semana=null;S.datos=lee("dia."+f,null);pintar();cargar();if(S.tab==="resumen")cargarSemana()}
+/* Menú de compartir del móvil; donde no existe, copia el enlace */
+$("bCompartir").onclick=async()=>{const url=location.origin+location.pathname,di=x=>{$("cEstado").textContent=x};di("");
+  if(navigator.share)try{await navigator.share({title:"Control de proteína",text:"Control de proteína de Tasty Poke Mataró",url});return}catch(e){if(e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(url);di("Enlace copiado. Pégalo donde quieras enviarlo.")}catch(e){di("Copia este enlace: "+url)}};
 $("bAyuda").onclick=()=>{const u=enlaceHoja();$("yHoja").hidden=!u;if(u)$("yHoja").querySelector("a").href=u;$("dAyuda").showModal();$("dAyuda").scrollTop=0};
-function abrirAjustes(id){pintarRec();$("dAjustes").showModal();$("dAjustes").scrollTop=0;if(id&&$("rec-"+id))$("rec-"+id).focus()}
+function abrirAjustes(id){$("cEstado").textContent="";pintarRec();$("dAjustes").showModal();$("dAjustes").scrollTop=0;if(id&&$("rec-"+id))$("rec-"+id).focus()}
 $("bAjustes").onclick=()=>abrirAjustes();
 $("pCargar").onclick=()=>abrirAjustes(W.p.id);
 $("dAjustes").addEventListener("close",()=>{if(!$("dPeso").open)return;if(!W.sin&&W.rec!=="mano"&&mesa(W.p.id))W.rec="mesa";pintarPeso()});
