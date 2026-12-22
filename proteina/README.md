@@ -11,6 +11,10 @@ App: https://francohack1.github.io/Inventario-Tasty-Poke-Mataro/proteina/
 
 **Al cambiar `Codigo.gs`:** pegarlo en el script de Google sin borrar los valores de `AJUSTES` y publicar en Implementar > Gestionar implementaciones > Editar > Nueva versión (así se mantiene la URL). Hacerlo antes de subir `index.html`.
 
+**Horario:** las ventas del día anterior se leen antes de las 8:00 y otra vez a las 11:00. Si cambia el horario o las pestañas en `Codigo.gs`, hay que ejecutar `instalar` una vez.
+
+**Correcciones:** al corregir un pesaje, el valor anterior queda en la pestaña `Correcciones` y sale en el reporte semanal.
+
 **Cálculo:** consumo real = apertura + producción − merma − cierre. Diferencia = ventas − consumo real (negativa = falta producto).
 
 **No subir nunca a este repositorio** la clave de Ágora: va solo en el script de Google.

@@ -42,7 +42,9 @@ main{padding-bottom:110px}
 .det2{list-style:none;margin:0;padding:0 14px 10px 38px}
 .det2 li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--linea)}
 .det2 .n{flex:1;min-width:0}.det2 b{font-variant-numeric:tabular-nums;font-weight:600}.det2 small{display:block;font-size:14px;color:var(--suave);font-variant-numeric:tabular-nums}
-.cand{width:18px;height:18px;flex:none;stroke:var(--suave);fill:none;stroke-width:2;stroke-linecap:round}
+.det2 em{font-style:normal;color:var(--ojo);font-weight:600}
+.ayer{background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);padding:12px 14px;margin:8px 0 14px}.ayer p{margin:0;font-size:15px}.ayer .chips{margin:8px 0 2px;gap:6px}.ayer .sello{white-space:nowrap}
+a.btn{display:grid;place-items:center;text-decoration:none}.ayuda a{color:var(--verde);font-weight:600}
 .aj{min-height:44px;font-size:14px;font-weight:600;color:var(--verde);text-decoration:underline;text-underline-offset:3px;max-width:86px;text-align:right}
 .val{font-variant-numeric:tabular-nums;font-weight:700;font-size:18px;white-space:nowrap}
 .pesar{color:var(--verde);font-weight:600;border:1.5px solid var(--verde);border-radius:10px;padding:7px 14px}
@@ -79,6 +81,10 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .error{color:var(--mal);font-weight:600;font-size:15px;min-height:22px;margin:0 0 6px}
 .marca{display:flex;align-items:center;gap:12px;min-height:48px;font-weight:500;color:var(--tinta);margin-bottom:8px}.marca input{width:24px;min-height:24px;flex:none;accent-color:var(--verde)}
 .item.prod{min-height:56px}.item.no b{color:var(--suave);font-weight:500}
+.ayuda details{border-top:1px solid var(--linea)}.ayuda details:first-of-type{border-top:0}
+.ayuda summary{min-height:52px;display:flex;align-items:center;font-weight:600;cursor:pointer;list-style:none}.ayuda summary::-webkit-details-marker{display:none}
+.ayuda summary::after{content:"+";margin-left:auto;padding-left:12px;font-size:22px;color:var(--verde)}.ayuda details[open] summary::after{content:"−"}
+.ayuda p,.ayuda ul,.ayuda ol{margin:0 0 12px;font-size:15px}.ayuda ul,.ayuda ol{padding-left:22px}.ayuda li{margin-bottom:6px}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tarj{background:var(--papel);border:1px solid var(--linea);border-radius:var(--r);padding:14px;margin-bottom:10px}
 .tarj .fila b{flex:1;font-size:17px}
@@ -92,6 +98,8 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 #entrar h1{font-size:28px;margin-bottom:6px}#entrar p{color:var(--suave);margin:0 0 24px}
 #tostada{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--tinta);color:var(--fondo);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw;text-align:center}
 #tostada.on{opacity:1}
+@media (max-width:374px){header .fila:first-child{gap:2px}.res{padding:0 10px}}
+@media (max-width:345px){.res svg{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -108,7 +116,7 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 <div id="app" hidden>
   <div class="marco">
     <header>
-      <div class="fila"><h1 id="titulo"></h1><button class="res" id="bResumen" data-tab="resumen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Resumen</button><button class="ico" id="bAjustes" aria-label="Configuración"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
+      <div class="fila"><h1 id="titulo"></h1><button class="res" id="bResumen" data-tab="resumen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Resumen</button><button class="ico" id="bAyuda" aria-label="Ayuda: cómo funciona"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.8v.01"/></svg></button><button class="ico" id="bAjustes" aria-label="Configuración"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
       <div class="fila"><button class="ico" id="bAntes" aria-label="Día anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="fecha" id="fecha" aria-live="polite"></div><button class="ico" id="bDespues" aria-label="Día siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
       <div class="red" id="red" role="status"></div>
     </header>
@@ -133,7 +141,7 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 
 <dialog id="dAjustes" aria-labelledby="aTitulo"><div class="hoja">
   <div class="fila"><h2 id="aTitulo">Recipientes de mesa fría</h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <p class="intro" style="margin-top:0">Peso del recipiente vacío de cada producto. Se descuenta solo en apertura y cierre, no en producción ni merma.</p>
+  <p class="intro" style="margin-top:0">Peso del recipiente vacío de cada producto. Se descuenta solo en apertura y cierre, no en producción ni merma. Si cambias un peso, vale para los pesajes nuevos; los anteriores conservan el que tenían.</p>
   <form id="fRec" novalidate><div class="lista" id="aLista"></div><p class="error" id="rError" role="alert" style="margin-top:10px"></p><button class="btn" id="rGuardar">Guardar pesos</button></form>
   <h2 style="margin-top:26px">Proteínas y productos</h2><p class="intro" style="margin-top:0">Lo que quites deja de figurar desde hoy en todos los dispositivos. Los días anteriores se conservan.</p>
   <div class="lista" id="aProd"></div><p class="error" id="oError" role="alert" style="margin-top:10px"></p>
@@ -144,12 +152,47 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
   <div id="aConex"><h2 style="margin-top:26px">Conexión con Google</h2><form id="fUrl"><div class="campo"><label for="uUrl">URL de la aplicación web</label><input id="uUrl" type="url" autocomplete="off" placeholder="https://script.google.com/…/exec"></div><p class="error" id="uError" role="alert"></p><button class="btn sec">Conectar</button></form></div>
   <button class="btn txt" id="bSalir" style="margin-top:12px">Cambiar de persona</button>
 </div></dialog>
+<dialog id="dAyuda" aria-labelledby="yTitulo"><div class="hoja ayuda">
+  <div class="fila"><h2 id="yTitulo">Cómo funciona</h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <details open><summary>Qué hacer cada día</summary><ol>
+    <li><b>Apertura:</b> pesa lo que ya está cortado o abierto, antes de cortar producto nuevo. Es el pesaje que no puede faltar.</li>
+    <li><b>Producción:</b> cada vez que cortes o abras producto, anota su peso limpio.</li>
+    <li><b>Merma:</b> anota lo que se tira y el motivo.</li>
+    <li><b>Cierre:</b> pesa lo que queda después del último pedido.</li></ol></details>
+  <details><summary>¿Y si no se pesa el cierre?</summary>
+    <p>La app usa la apertura del día siguiente como cierre. Hasta entonces, el día aparece como «Cierre pendiente».</p>
+    <p>Si el local cierra al día siguiente, pesa también el cierre: la app solo mira la apertura del día siguiente exacto.</p>
+    <p>Al revés no funciona. Si falta la apertura, ese día queda incompleto.</p></details>
+  <details><summary>Cómo se calcula</summary>
+    <p><b>Consumo real</b> = apertura + producción − merma − cierre.</p>
+    <p><b>Diferencia</b> = lo que explican las ventas de Ágora − consumo real.</p>
+    <ul><li><b>Falta:</b> se gastó más de lo vendido.</li><li><b>Sobra:</b> se gastó menos de lo vendido.</li><li><b>Cuadra:</b> la diferencia no pasa de 100 g o del 5 %.</li></ul>
+    <p>Las ventas de los días anteriores se leen solas cada mañana, antes de las 8:00. En Apertura ves el % de ayer; si ayer no se pesó el cierre, sale al pesar la apertura de hoy. También puedes pulsar «Actualizar ventas de Ágora» en Resumen.</p></details>
+  <details><summary>Reporte semanal</summary><ul>
+    <li><b>Cuándo se envía:</b> cada lunes, entre las 12:00 y las 13:00, con la semana anterior de lunes a domingo. Haz antes la apertura del lunes si el domingo no se pesó el cierre.</li>
+    <li><b>A dónde se manda:</b> por correo a <b>mataro@tastypokebar.com</b>.</li>
+    <li><b>Dónde se guarda:</b> en Google Drive, en la hoja «Control de proteína — Tasty Poke Mataró». La pestaña Semanal tiene el reporte, Diario el detalle de cada día y Registros todos los pesajes y Correcciones los cambios. El correo trae el enlace.</li></ul>
+    <p id="yHoja"><a target="_blank" rel="noopener">Abrir la hoja de Google</a> (solo para las cuentas con acceso)</p></details>
+  <details><summary>Usar varios móviles</summary>
+    <p>Todos trabajan sobre el mismo control. Lo que anota uno aparece en los demás en unos 30 segundos.</p>
+    <p>Si dos personas pesan el mismo producto, los pesos se suman. Sirve para pesar barra y nevera por separado, pero no peséis lo mismo dos veces.</p>
+    <p>Sin conexión, los pesajes quedan en ese móvil y se envían al abrir la app con internet.</p></details>
+  <details><summary>Corregir un pesaje</summary>
+    <p>Pulsa «Corregir» junto al pesaje. El peso anterior, el nuevo, quién lo cambió y cuándo quedan anotados en la hoja y salen en el reporte semanal.</p>
+    <p>Para descartar un pesaje, escribe tu nombre en la columna «Anulado por» de la pestaña Registros. El resumen de la app lo descuenta al actualizarse.</p></details>
+  <details><summary>Recipientes y productos</summary>
+    <p>En Configuración se guarda el peso vacío de cada recipiente, que se descuenta en apertura y cierre. Si cambias un peso, vale para los pesajes nuevos; los anteriores conservan el que tenían. También se agregan o quitan productos. Lo que quites deja de figurar desde ese día y conserva su historial.</p></details>
+</div></dialog>
 <dialog id="dAjuste" aria-labelledby="jTitulo"><form class="hoja" id="fAjuste" novalidate>
   <div class="fila"><h2 id="jTitulo"></h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="balanza" aria-live="polite"><div class="g" id="jNeto"></div><div class="c" id="jCuenta"></div></div>
-  <div class="campo"><label for="jTara">Peso del recipiente vacío (g)</label><input id="jTara" class="num" inputmode="numeric" autocomplete="off"></div>
-  <div class="campo"><div class="chips" id="jRec"></div></div>
-  <p class="error" id="jError" role="alert"></p><button class="btn">Guardar ajuste</button>
+  <div class="campo"><label for="jBruto" id="jEtiq"></label><input id="jBruto" class="num" inputmode="numeric" autocomplete="off"></div>
+  <div id="jcTara"><div class="campo"><label for="jTara">Peso del recipiente vacío (g)</label><input id="jTara" class="num" inputmode="numeric" autocomplete="off"></div>
+  <div class="campo"><div class="chips" id="jRec"></div></div></div>
+  <div class="campo" id="jcAntes"><label for="jAntes">Peso antes de limpiar (g)</label><input id="jAntes" class="num" inputmode="numeric" autocomplete="off"></div>
+  <div class="campo"><label for="jMotivo">Motivo (opcional)</label><input id="jMotivo" maxlength="100" autocomplete="off" placeholder="Por ejemplo: número mal escrito"></div>
+  <p class="det" style="margin:0 0 10px">El peso anterior, tu nombre y la hora quedan anotados y salen en el reporte semanal.</p>
+  <p class="error" id="jError" role="alert"></p><button class="btn">Guardar corrección</button>
 </form></dialog>
 <div id="tostada" role="status"></div>
 
@@ -227,7 +270,7 @@ async function enviarCola(){
   let max=50;
   try{while(cola().length){
       const a=cola(),x=a[0],k=a.findIndex(y=>y.ajuste),lote=x.ajuste?[x]:a.slice(0,k<0?max:Math.min(k,max));
-      try{if(x.ajuste)await api("tara",{id:x.ajuste,tara:x.tara,recipiente:x.recipiente,persona:x.persona,marca:x.marca});else await api("guardar",{registros:lote})}
+      try{if(x.corr)await api("corregir",{id:x.ajuste,k:x.k,bruto:x.bruto,tara:x.tara,antes:x.antes,recipiente:x.recipiente,motivo:x.motivo,persona:x.persona});else if(x.ajuste)await api("tara",{id:x.ajuste,tara:x.tara,recipiente:x.recipiente,persona:x.persona,marca:x.marca});else await api("guardar",{registros:lote})}
       catch(e){ // un dato rechazado no puede frenar a los demás: se aísla y se avisa
         if(!e.servidor||!/no válid|No se encontró/.test(e.message))throw e;
         if(lote.length>1){max=1;continue}
@@ -237,7 +280,7 @@ async function enviarCola(){
   catch(e){S.linea=!!e.servidor;S.error=e.servidor?e.message:""}
   finally{pintarRed()}}
 let turno=0;
-function recibir(d){S.datos=d;S.rec=d.recipientes;pon("rec",S.rec);pon("dia."+d.fecha,d);if(d.catalogo){S.catalogo=d.catalogo;pon("catalogo",d.catalogo)}if(d.fecha===jornada())pon("productos",d.productos)}
+function recibir(d){S.datos=d;S.rec=d.recipientes;pon("rec",S.rec);pon("dia."+d.fecha,d);if(d.hoja)pon("hoja",d.hoja);if(d.catalogo){S.catalogo=d.catalogo;pon("catalogo",d.catalogo)}if(d.fecha===jornada())pon("productos",d.productos)}
 /* silencio = refresco automático: trae lo que pesan los demás dispositivos y solo repinta si algo cambió */
 async function cargar(accion,silencio){
   if(prueba()){pintar();return}
@@ -254,7 +297,7 @@ function regs(){
   if(prueba())return lee("prueba",[]).filter(r=>r.fecha===S.fecha);
   const base=S.datos&&S.datos.fecha===S.fecha?S.datos.registros:[],c=cola(),ya=new Set(base.map(r=>r.id));
   return[...base,...c.filter(x=>!x.ajuste&&x.fecha===S.fecha&&!ya.has(x.id))].map(r=>c.filter(x=>x.ajuste===r.id).reduce(aplicar,r))}
-const aplicar=(r,x)=>({...r,tara:x.tara,recipiente:x.recipiente,neto:r.bruto-x.tara,ajustes:"sí"});
+const aplicar=(r,x)=>{const b=x.bruto??r.bruto,t=x.tara||0;return{...r,bruto:b,tara:t,recipiente:x.recipiente,neto:b-t,antes:x.antes??r.antes,ajustes:"Pesaje corregido"}};
 const de=(tipo,id)=>regs().filter(r=>r.tipo===tipo&&r.producto===id);
 const suma=l=>l.reduce((a,r)=>a+Number(r.neto),0);
 function agregar(r){if(prueba()){pon("prueba",[...lee("prueba",[]),r])}else{pon("cola",[...cola(),r]);sincro()}}
@@ -272,19 +315,23 @@ function pintar(){
   $("titulo").textContent=TITULO[S.tab];$("fecha").textContent=nombreFecha(S.fecha);$("bDespues").disabled=S.fecha>=jornada();
   $("nav").innerHTML=Object.keys(ICO).map(t=>`<button data-tab="${t}" class="${t===S.tab?"on":""}" ${t===S.tab?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[t]}</svg>${TITULO[t]}</button>`).join("");
   const av=prueba()?'<div class="aviso">Modo de prueba: lo que cargues queda solo en este dispositivo y no va al Excel.</div>':"";
-  const re=lee("rechazados",[]),avr=re.length?`<div class="aviso">No se pudo guardar, vuelve a pesarlo:<br>${re.map(r=>esc(r.ajuste?`ajuste de recipiente a ${r.tara} g (${r.error})`:`${r.fecha.slice(8)}/${r.fecha.slice(5,7)} ${r.hora}, ${TITULO[r.tipo]}, ${miles(r.neto)} ${r.unidad} (${r.error})`)).join("<br>")}<br><button class="aj" style="max-width:none" data-visto>Entendido</button></div>`:"";
+  const re=lee("rechazados",[]),avr=re.length?`<div class="aviso">No se pudo guardar, vuelve a pesarlo:<br>${re.map(r=>esc(r.ajuste?`corrección de un pesaje (${r.error})`:`${r.fecha.slice(8)}/${r.fecha.slice(5,7)} ${r.hora}, ${TITULO[r.tipo]}, ${miles(r.neto)} ${r.unidad} (${r.error})`)).join("<br>")}<br><button class="aj" style="max-width:none" data-visto>Entendido</button></div>`:"";
   $("bResumen").classList.toggle("on",S.tab==="resumen");$("bResumen").setAttribute("aria-pressed",S.tab==="resumen");
   $("vista").innerHTML=av+avr+(S.tab==="resumen"?vResumen():S.tab==="produccion"||S.tab==="merma"?vDia(S.tab):vPesar(S.tab));pintarRed()}
+/* Cómo cerró ayer, para empezar el día viendo el % */
+function vAyer(){const a=S.datos&&S.datos.fecha===S.fecha&&S.fecha===jornada()&&S.datos.ayer;if(!a||!a.filas.length)return"";
+  const con=a.filas.filter(x=>x.dif!=null),faltan=a.filas.filter(x=>/pendiente/.test(x.estado)).length,sinV=a.filas.some(x=>x.estado==="Sin ventas de Ágora");
+  const nota=faltan?con.length?"Los que faltan salen al completar sus pesajes.":a.filas.some(x=>x.estado==="Cierre pendiente")?"Ayer no se pesó el cierre. El % sale al pesar la apertura de hoy.":"Ayer faltó pesar la apertura.":sinV?"Todavía no se han leído las ventas de ayer.":con.length?"":"Ayer no hubo pesajes.";
+  return`<div class="ayer"><p><b>Ayer, frente a las ventas</b></p>${con.length?`<div class="chips">${con.map(x=>`<span class="sello ${esc(x.estado.split(" ")[0])}">${esc(x.nombre)} ${x.pct!=null?pct(x.pct).slice(2,-1):gs(x.dif)}</span>`).join("")}</div>`:""}${nota?`<p style="color:var(--suave)">${nota}</p>`:""}<button class="aj" style="max-width:none" data-ayer>Ver resumen de ayer</button></div>`}
 function vPesar(tipo){
   const ps=PROD.filter(p=>p.unidad==="g"),hechos=ps.filter(p=>de(tipo,p.id).length).length;
   const t=hechos===ps.length?"Todo pesado.":tipo==="apertura"?"Pesa lo que ya está cortado o abierto, en barra y en nevera, antes de empezar a servir.":"Pesa lo que queda cortado o abierto, en barra y en nevera, después del último pedido.";
-  return`<p class="intro">${t} <b>${hechos} de ${ps.length}</b></p><div class="lista">`+ps.map(p=>{
+  return`${tipo==="apertura"?vAyer():""}<p class="intro">${t} <b>${hechos} de ${ps.length}</b></p><div class="lista">`+ps.map(p=>{
     const l=de(tipo,p.id),x=S.datos&&S.datos.fecha===S.fecha&&S.datos.dia.find(d=>d.id===p.id);let s="",o="";
     if(tipo==="apertura"&&l.length&&x&&x.noche!=null&&Math.abs(x.noche)>100){s=`${g(Math.abs(x.noche))} ${x.noche<0?"menos":"más"} que el cierre anterior. Vuelve a pesar para confirmar.`;o=" ojo"}
     return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b>${s?`<small class="${o}">${s}</small>`:""}</span>${l.length?`<span class="val">${g(suma(l))}</span>`:""}<span class="pesar">${l.length?"Sumar":"Pesar"}</span></button>${detalle(l)}`}).join("")+"</div>"+(tipo==="cierre"&&hechos?'<button class="btn" data-tab="resumen" style="margin-top:14px">Terminar cierre y ver resumen</button>':"")}
-const CAND='<svg class="cand" viewBox="0 0 24 24" role="img" aria-label="Bloqueado"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-/* Pesajes ya guardados de un producto: bloqueados, solo se ajusta el recipiente */
-function detalle(l){return l.length?`<ul class="det2">`+[...l].sort((a,b)=>a.hora.localeCompare(b.hora)).map(r=>`<li>${CAND}<span class="n"><b>${r.unidad==="g"?g(r.neto):r.neto+" ud"}</b><small>${r.unidad==="g"&&r.tara?`${miles(r.bruto)} − ${miles(r.tara)} ${r.recipiente&&r.recipiente!=="Otro recipiente"?esc(r.recipiente.toLowerCase()):"recipiente"}`:r.unidad==="g"&&r.bruto&&(r.tipo==="apertura"||r.tipo==="cierre")?"Sin recipiente":""}${r.unidad==="g"&&r.bruto&&(r.tara||r.tipo==="apertura"||r.tipo==="cierre")?"<br>":""}${esc([r.hora,r.persona,r.motivo].filter(Boolean).join(", "))}${r.ajustes?". Recipiente ajustado":""}</small></span>${r.unidad==="g"&&r.bruto>0&&(r.tara||r.tipo==="apertura"||r.tipo==="cierre")?`<button type="button" class="aj" data-ajustar="${esc(r.id)}" aria-label="Ajustar recipiente del pesaje de las ${esc(r.hora)}">Ajustar recipiente</button>`:""}</li>`).join("")+"</ul>":""}
+/* Pesajes ya guardados de un producto. Se pueden corregir y queda anotado */
+function detalle(l){return l.length?`<ul class="det2">`+[...l].sort((a,b)=>a.hora.localeCompare(b.hora)).map(r=>`<li><span class="n"><b>${r.unidad==="g"?g(r.neto):r.neto+" ud"}</b><small>${r.unidad==="g"&&r.tara?`${miles(r.bruto)} − ${miles(r.tara)} ${r.recipiente&&r.recipiente!=="Otro recipiente"?esc(r.recipiente.toLowerCase()):"recipiente"}`:r.unidad==="g"&&r.bruto&&(r.tipo==="apertura"||r.tipo==="cierre")?"Sin recipiente":""}${r.unidad==="g"&&r.bruto&&(r.tara||r.tipo==="apertura"||r.tipo==="cierre")?"<br>":""}${esc([r.hora,r.persona,r.motivo].filter(Boolean).join(", "))}${r.ajustes?`<br><em>Corregido:</em> ${esc(r.ajustes.split(" | ").pop())}`:""}</small></span><button type="button" class="aj" data-ajustar="${esc(r.id)}" aria-label="Corregir el pesaje de las ${esc(r.hora)}">Corregir</button></li>`).join("")+"</ul>":""}
 function vDia(tipo){
   const pr=tipo==="produccion",ps=PROD.filter(p=>pr||p.unidad==="g");
   return`<p class="intro">${pr?"Cada vez que cortes o abras producto, anota aquí su peso ya limpio y sin recipiente.":"Lo que se tira ya cortado o abierto, pesado sin recipiente. Los restos de limpiar el pescado no van aquí: anota el peso antes de limpiar en Producción."}</p>
@@ -298,13 +345,17 @@ function fichaDia(p){
   if(o.estado==="Sin pesar"&&!o.produccion&&!o.merma)return{sin:p.nombre};
   return{h:`<div class="tarj"><div class="fila">${punto(p)}<b>${esc(p.nombre)}</b>${sello(o.estado)}</div><div class="cuenta"><span>Consumo real</span><span>Según ventas</span><span>Diferencia</span><strong>${g(o.real)}</strong><strong>${p.venta?g(o.teorico):"—"}</strong><strong>${gs(o.dif)}</strong></div>
   <p class="det">${o.apertura==null?"Apertura sin pesar":g(o.apertura)+" apertura"} + ${g(o.produccion)} producción − ${g(o.merma)} merma − ${o.cierre==null?"cierre sin pesar":g(o.cierre)+" cierre"}${o.pct!=null?`. Diferencia del ${pct(o.pct).slice(2,-1)}`:""}${o.origen==="Apertura del día siguiente"?". El cierre no se pesó: se usa la apertura del día siguiente":""}${o.limpieza!=null?`. Pierde un ${String(o.limpieza).replace(".",",")} % al limpiarlo`:""}</p></div>`}}
+/* Solo la abre quien tenga permiso en Google */
+const enlaceHoja=()=>{const u=S.datos&&S.datos.hoja||lee("hoja","");return/^https:\/\/docs\.google\.com\//.test(u)?u:""};
 function vResumen(){
   const f=PROD.filter(p=>p.unidad==="g").map(fichaDia),sin=f.filter(x=>x.sin).map(x=>x.sin.toLowerCase()),v=S.datos&&S.datos.fecha===S.fecha?S.datos:null;
   let h=`<p class="intro">Si la diferencia es negativa, se gastó más de lo que explican las ventas.</p>`+f.map(x=>x.h||"").join("");
   if(sin.length)h+=`<p class="intro">Sin pesar: ${esc(sin.join(", "))}.</p>`;
   if(!prueba()){h+=`<button class="btn sec" data-ventas ${S.cargando?"disabled":""}>${S.cargando?"Actualizando…":"Actualizar ventas de Ágora"}</button><p class="intro" style="text-align:center">${v&&v.ventasHora?"Ventas leídas el "+v.ventasHora.slice(8,10)+"/"+v.ventasHora.slice(5,7)+" a las "+v.ventasHora.slice(11):"Todavía no se han leído las ventas de este día"}</p>`;
     if(v&&v.sinReconocer)h+=`<div class="aviso">Platos de Ágora que la app no reconoce: ${esc(v.sinReconocer)}</div>`}
-  const s=S.semana;if(s){h+=`<h2>Semana del ${s.lunes.slice(8)}/${s.lunes.slice(5,7)} al ${s.domingo.slice(8)}/${s.domingo.slice(5,7)}</h2><div class="lista">`+s.productos.filter(p=>p.venta).map(p=>{return`<div class="item">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b><small>${p.dias} ${p.dias===1?"día completo":"días completos"}${p.dif!=null?`, ${gs(p.dif)}${pct(p.pct)}`:""}</small></span>${sello(p.estado)}</div>`}).join("")+"</div>"}
+  const s=S.semana;if(s){h+=`<h2>Semana del ${s.lunes.slice(8)}/${s.lunes.slice(5,7)} al ${s.domingo.slice(8)}/${s.domingo.slice(5,7)}</h2><div class="lista">`+s.productos.filter(p=>p.venta).map(p=>{return`<div class="item">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b><small>${p.dias} ${p.dias===1?"día completo":"días completos"}${p.dif!=null?`, ${gs(p.dif)}${pct(p.pct)}`:""}</small></span>${sello(p.estado)}</div>`}).join("")+"</div>";
+    const c=s.correcciones||[];if(c.length)h+=`<p class="intro">${c.length===1?"1 pesaje corregido":c.length+" pesajes corregidos"}. El detalle sale en el reporte y en la pestaña Correcciones.</p>`}
+  if(enlaceHoja())h+=`<a class="btn sec" style="margin-top:14px" href="${esc(enlaceHoja())}" target="_blank" rel="noopener">Abrir la hoja de Google</a><p class="intro" style="text-align:center">Solo para las cuentas con acceso.</p>`;
   return h}
 
 function irA(t){S.tab=t;pintar();scrollTo(0,0);if(t==="resumen"){const v=S.fecha===jornada()&&regs().some(r=>r.tipo==="cierre");if(v)clearTimeout(ts);(v?cargar("ventas"):Promise.resolve()).then(cargarSemana)}}
@@ -351,14 +402,23 @@ function guardarPeso(cero){
 
 /* ── ajustar el recipiente de un pesaje guardado ── */
 let A=null;
-function abrirAjuste(id){const r=regs().find(x=>x.id===id);if(!r)return;A={r,rec:""};$("jTitulo").textContent=`${PROD.find(p=>p.id===r.producto).nombre}: ajustar recipiente`;$("jTara").value=r.tara||"";$("jError").textContent="";pintarAjuste();$("dAjuste").showModal();$("jTara").focus()}
-function pintarAjuste(){const t=leerPeso($("jTara").value,"g"),n=A.r.bruto-(typeof t==="number"?t:0);$("jNeto").innerHTML=(n<0?"−":"")+miles(n)+"<i>g</i>";$("jCuenta").textContent=`${miles(A.r.bruto)} en balanza (bloqueado) − ${typeof t==="number"?miles(t):0} recipiente`;
+function abrirAjuste(id){const r=regs().find(x=>x.id===id),p=r&&PROD.find(x=>x.id===r.producto);if(!p)return;const uds=r.unidad==="ud";
+  A={r,uds,rec:"",conTara:!uds&&(!!r.tara||r.tipo==="apertura"||r.tipo==="cierre")};$("jTitulo").textContent=`${p.nombre}: corregir ${r.tipo==="produccion"?"producción":r.tipo}`;
+  $("jEtiq").textContent=uds?"Unidades":A.conTara?"Peso en la balanza, con recipiente (g)":"Peso (g)";$("jcTara").hidden=!A.conTara;$("jcAntes").hidden=!r.antes;
+  $("jBruto").value=r.bruto;$("jTara").value=r.tara||"";$("jAntes").value=r.antes||"";$("jMotivo").value="";$("jError").textContent="";pintarAjuste();$("dAjuste").showModal();$("dAjuste").scrollTop=0;$("jBruto").select()}
+function pintarAjuste(){const nu=v=>typeof v==="number"?v:0,b=nu(leerPeso($("jBruto").value,"g")),t=A.conTara?nu(leerPeso($("jTara").value,"g")):0,n=b-t,u=A.uds?"ud":"g";$("jNeto").innerHTML=(n<0?"−":"")+miles(n)+`<i>${u}</i>`;$("jCuenta").textContent=`Antes: ${miles(A.r.neto)} ${u}`+(t?`. ${miles(b)} en balanza − ${miles(t)} recipiente`:"");
   const m=mesa(A.r.producto);$("jRec").innerHTML=m?`<button type="button" class="chip ${A.rec?"on":""}" aria-pressed="${!!A.rec}">Mesa fría <small>${miles(m.peso)} g</small></button>`:""}
 $("jTara").oninput=()=>{A.rec="";$("jError").textContent="";pintarAjuste()};
-$("fAjuste").onsubmit=e=>{e.preventDefault();const t=leerPeso($("jTara").value,"g");
-  if(typeof t!=="number")return $("jError").textContent=t||"Escribe el peso del recipiente. Si no tiene, escribe 0.";
-  if(t>A.r.bruto)return $("jError").textContent="El recipiente no puede pesar más que el total.";
-  if(t!==(A.r.tara||0)){ajustar({k:uid(),fecha:A.r.fecha,ajuste:A.r.id,tara:t,recipiente:A.rec?"Mesa fría":t?"Otro recipiente":"Sin recipiente",persona:lee("nombre",""),marca:madrid().f.slice(8)+"/"+madrid().f.slice(5,7)+" "+madrid().hm});tostar("Recipiente ajustado")}
+$("jBruto").oninput=$("jAntes").oninput=()=>{$("jError").textContent="";pintarAjuste()};
+$("fAjuste").onsubmit=e=>{e.preventDefault();const r=A.r,er=x=>{$("jError").textContent=x},b=leerPeso($("jBruto").value,"g"),t=A.conTara?leerPeso($("jTara").value,"g")??0:0,an=r.antes?leerPeso($("jAntes").value,"g"):null;
+  if(typeof b!=="number")return er(b||(A.uds?"Escribe las unidades.":"Escribe el peso."));
+  if(typeof t!=="number")return er("Peso del recipiente: "+t);
+  if(t>b)return er("El recipiente no puede pesar más que el total.");
+  if(b-t>(A.uds?50:100000))return er("Es demasiado. Revisa el número.");
+  if(r.antes&&typeof an!=="number")return er(an||"Escribe el peso antes de limpiar.");
+  if(r.antes&&an<b-t)return er("Antes de limpiar tiene que pesar más que ya limpio.");
+  if(b!==r.bruto||t!==(r.tara||0)||r.antes&&an!==r.antes){const rec=t===(r.tara||0)?r.recipiente:A.rec?"Mesa fría":t?"Otro recipiente":"Sin recipiente";
+    ajustar({k:uid(),corr:true,fecha:r.fecha,ajuste:r.id,bruto:b,tara:t,antes:an,recipiente:rec,motivo:$("jMotivo").value.trim(),persona:lee("nombre","")});tostar("Pesaje corregido")}
   $("dAjuste").close()};
 
 /* ── recipientes y ajustes ── */
@@ -396,6 +456,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if("cerrar"in d)b.closest("dialog").close();
   else if(d.tab)irA(d.tab);
+  else if("ayer"in d){ir(-1);irA("resumen")}
   else if("visto"in d){pon("rechazados",[]);pintar()}
   else if(d.quitar||d.activar)cambiarProd(d.quitar?"quitar":"activar",d.quitar||d.activar);
   else if(d.pesar)abrirPeso(d.pesar,d.tipo);
@@ -412,6 +473,7 @@ $("pOtro").onclick=()=>{if(guardarPeso()){limpiar();$("pBruto").focus()}};
 $("pCero").onclick=()=>{if(guardarPeso(true))trasGuardar()};
 $("bAntes").onclick=()=>ir(-1);$("bDespues").onclick=()=>ir(1);
 function ir(n){const f=mas(S.fecha,n);if(f>jornada())return;S.fecha=f;S.semana=null;S.datos=lee("dia."+f,null);pintar();cargar();if(S.tab==="resumen")cargarSemana()}
+$("bAyuda").onclick=()=>{const u=enlaceHoja();$("yHoja").hidden=!u;if(u)$("yHoja").querySelector("a").href=u;$("dAyuda").showModal();$("dAyuda").scrollTop=0};
 $("bAjustes").onclick=()=>{pintarRec();$("dAjustes").showModal()};
 $("fRec").oninput=()=>{$("rError").textContent=""};
 $("fRec").onsubmit=async e=>{e.preventDefault();const l=[];

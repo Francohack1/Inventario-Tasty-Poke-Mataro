@@ -36,9 +36,10 @@ const PRODUCTOS_BASE = [
 const TIPOS = ["apertura", "produccion", "merma", "cierre"];
 
 const HOJAS = {
-  Registros: ["ID", "Fecha", "Hora", "Persona", "Tipo", "Producto", "Unidad", "Peso con recipiente", "Recipiente", "Peso recipiente", "Neto", "Peso antes de limpiar", "Motivo", "Nota", "Anulado por", "Ajustes del recipiente"],
+  Registros: ["ID", "Fecha", "Hora", "Persona", "Tipo", "Producto", "Unidad", "Peso con recipiente", "Recipiente", "Peso recipiente", "Neto", "Peso antes de limpiar", "Motivo", "Nota", "Anulado por", "Correcciones"],
+  Correcciones: ["Clave", "Fecha", "Hora", "Producto", "Tipo", "Neto anterior", "Neto nuevo", "Detalle", "Motivo", "Persona", "Corregido el"],
   Diario: ["Clave", "Fecha", "Producto", "Apertura (g)", "Producción (g)", "Merma (g)", "Cierre (g)", "Consumo real (g)", "Ventas Ágora (g)", "Diferencia (g)", "Diferencia (%)", "Cambio en la noche (g)", "Pérdida al limpiar (%)", "Origen del cierre", "Estado"],
-  Semanal: ["Clave", "Semana desde", "Producto", "Días completos", "Consumo real (g)", "Ventas Ágora (g)", "Diferencia (g)", "Diferencia (%)", "Merma (g)", "Estado"],
+  Semanal: ["Clave", "Semana desde", "Producto", "Días completos", "Consumo real (g)", "Ventas Ágora (g)", "Diferencia (g)", "Diferencia (%)", "Merma (g)", "Estado", "Correcciones"],
   Ventas: ["Clave", "Fecha", "Producto", "Gramos", "Raciones", "Actualizado", "Sin reconocer"],
   Recipientes: ["ID", "Nombre", "Peso (g)"],
   Productos: ["ID", "Nombre", "Unidad", "Comparar con ventas", "Pesar antes de limpiar", "Alta", "Baja desde"]
@@ -59,12 +60,16 @@ function instalar() {
     p.setProperty("HOJA_ID", ss.getId());
   }
   ss.setSpreadsheetTimeZone(ZONA);
-  Object.keys(HOJAS).forEach(function (n) { crearHoja(ss, n); });
+  Object.keys(HOJAS).forEach(function (n) { // también pone al día los títulos de las hojas que ya existían
+    crearHoja(ss, n).getRange(1, 1, 1, HOJAS[n].length).setValues([HOJAS[n]]).setFontWeight("bold").setBackground("#1D4E3F").setFontColor("#FFFFFF");
+  });
   ["Hoja 1", "Hoja1", "Sheet1"].forEach(function (n) { const h = ss.getSheetByName(n); if (h) ss.deleteSheet(h); });
 
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (["tareaDiaria", "reporteSemanal"].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
+  // Ventas de ayer listas a las 8:00 (Google lo ejecuta entre las 7:30 y las 8:00). A las 11 se repite por si Ágora falló.
+  ScriptApp.newTrigger("tareaDiaria").timeBased().everyDays(1).atHour(7).nearMinute(45).inTimezone(ZONA).create();
   ScriptApp.newTrigger("tareaDiaria").timeBased().everyDays(1).atHour(11).inTimezone(ZONA).create();
   ScriptApp.newTrigger("reporteSemanal").timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(12).inTimezone(ZONA).create();
 
@@ -81,7 +86,7 @@ function crearHoja(ss, n) {
   h.setFrozenRows(1);
   // Texto en claves, fechas y horas para que Google no las convierta
   cab.forEach(function (c, i) {
-    if (/^(ID|Clave|Fecha|Hora|Semana desde|Actualizado|Alta|Baja desde)$/.test(c)) h.getRange(1, i + 1, h.getMaxRows(), 1).setNumberFormat("@");
+    if (/^(ID|Clave|Fecha|Hora|Semana desde|Actualizado|Alta|Baja desde|Corregido el)$/.test(c)) h.getRange(1, i + 1, h.getMaxRows(), 1).setNumberFormat("@");
   });
   if (cab[0] === "ID" && n === "Registros" || cab[0] === "Clave") h.hideColumns(1);
   return h;
@@ -113,7 +118,8 @@ function doPost(e) {
       return salida(estado(f));
     }
     if (d.accion === "guardar") { conBloqueo(function () { guardar(d.registros || []); }); return salida({ ok: true }); }
-    if (d.accion === "tara") { conBloqueo(function () { ajustarRecipiente(d); }); return salida({ ok: true }); }
+    if (d.accion === "corregir") { conBloqueo(function () { corregirPesaje(d); }); return salida({ ok: true }); }
+    if (d.accion === "tara") { conBloqueo(function () { corregirPesaje({ id: d.id, tara: d.tara, recipiente: d.recipiente, persona: d.persona, k: [d.id, d.marca, d.tara].join("|") }); }); return salida({ ok: true }); } // versión anterior de la app
     if (d.accion === "recipientes") { conBloqueo(function () { guardarRecipientes(d.lista || []); }); return salida({ ok: true, recipientes: leerRecipientes() }); }
     if (d.accion === "recipiente") { conBloqueo(function () { cambiarRecipientes(d.cambios || []); }); return salida({ ok: true, recipientes: leerRecipientes() }); }
     if (d.accion === "producto") { const f = fechaValida(d.fecha); conBloqueo(function () { cambiarProducto(d, f); }); return salida(estado(f)); }
@@ -231,24 +237,44 @@ function guardar(lista) {
 }
 
 /**
- * Los pesajes quedan bloqueados: desde la app solo se corrige el peso del recipiente, y queda anotado.
- * Para descartar un pesaje equivocado, escribir un nombre en "Anulado por" en la hoja Registros.
+ * Corrige un pesaje ya guardado. Lo anterior no se pierde: queda en la fila, en la hoja Correcciones y en el reporte semanal.
+ * Para descartar un pesaje entero, escribir un nombre en "Anulado por" en la hoja Registros.
  */
-function ajustarRecipiente(d) {
-  const f = filas("Registros"), t = Number(d.tara);
-  for (let i = 0; i < f.length; i++) if (String(f[i][0]) === String(d.id)) {
-    const r = f[i], antes = Number(r[9]) || 0;
-    if (r[6] !== "g" || d.tara === "" || d.tara == null || !isFinite(t) || t < 0 || t > Number(r[7])) throw new Error("Peso de recipiente no válido");
-    const marca = String(d.marca || "").slice(0, 40), nota = String(r[15] || "");
-    if (Math.round(t) === antes) return; // sin cambios o reenvío
-    const linea = "de " + antes + " a " + Math.round(t) + " g, " + limpio(d.persona, 40) + (marca ? ", " + limpio(marca, 40) : "");
-    hoja("Registros").getRange(i + 2, 9, 1, 3).setValues([[limpio(d.recipiente, 60), Math.round(t), Math.round(Number(r[7]) - t)]]);
-    hoja("Registros").getRange(i + 2, 16).setValue(nota ? nota + " | " + linea : linea);
-    SpreadsheetApp.flush();
-    recalcularConVecinos(texto(r[1]));
-    return;
+function corregirPesaje(d) {
+  const f = filas("Registros"); let i = 0;
+  while (i < f.length && (String(f[i][0]) !== String(d.id) || f[i][14])) i++;
+  if (i === f.length) throw new Error("No se encontró ese pesaje");
+  const r = f[i], g = r[6] === "g", falta = function (v) { return v === "" || v == null; };
+  const b0 = Number(r[7]), t0 = Number(r[9]) || 0, n0 = Number(r[10]), a0 = Number(r[11]) || 0;
+  const b = falta(d.bruto) ? b0 : Math.round(Number(d.bruto)), t = !g ? 0 : falta(d.tara) ? t0 : Math.round(Number(d.tara)), n = b - t, a = falta(d.antes) ? a0 : Math.round(Number(d.antes));
+  if (!isFinite(n) || !isFinite(a) || b < 0 || t < 0 || n < 0 || n > (g ? 100000 : 50)) throw new Error("Peso no válido en " + r[5]);
+  if (a > 0 && a < n) throw new Error("Peso no válido en " + r[5] + ": antes de limpiar tiene que pesar más");
+  if (b === b0 && t === t0 && a === a0) return; // sin cambios o reenvío
+
+  const u = g ? " g" : " ud", quien = limpio(d.persona, 40), motivo = limpio(d.motivo, 100).replace(/\|/g, "/"), ahora = Utilities.formatDate(new Date(), ZONA, "yyyy-MM-dd HH:mm");
+  const cambios = [];
+  if (b !== b0) cambios.push((g ? "balanza" : "unidades") + " de " + b0 + " a " + b + u);
+  if (t !== t0) cambios.push("recipiente de " + t0 + " a " + t + u);
+  if (a !== a0) cambios.push("antes de limpiar de " + a0 + " a " + a + u);
+  const detalle = cambios.join(", "), linea = detalle + ". " + quien + ", " + dm(ahora.slice(0, 10)) + " " + ahora.slice(11) + (motivo ? ". " + motivo : "");
+
+  const c = crearHoja(SpreadsheetApp.openById(prop("HOJA_ID")), "Correcciones"), clave = String(d.k || "").slice(0, 120) || Utilities.getUuid();
+  if (!filas("Correcciones").some(function (x) { return String(x[0]) === clave; })) {
+    asegurarFilas(c, 1);
+    c.getRange(c.getLastRow() + 1, 1, 1, 11).setValues([[clave, texto(r[1]), texto(r[2], "HH:mm"), r[5], r[4], n0, n, detalle, motivo, quien, ahora]]);
   }
-  throw new Error("No se encontró ese pesaje");
+  const h = hoja("Registros");
+  h.getRange(i + 2, 8, 1, 5).setValues([[b, falta(d.recipiente) ? r[8] : limpio(d.recipiente, 60), t, n, a || ""]]);
+  h.getRange(i + 2, 16).setValue(r[15] ? r[15] + " | " + linea : linea);
+  SpreadsheetApp.flush();
+  recalcularConVecinos(texto(r[1]));
+}
+/** Correcciones de pesajes de esas fechas, más las hechas en esas fechas sobre pesajes anteriores (para que ninguna falte en el reporte). */
+function leerCorrecciones(desde, hasta) {
+  if (!hoja("Correcciones")) return [];
+  return filas("Correcciones").map(function (r) {
+    return { fecha: texto(r[1]), hora: texto(r[2], "HH:mm"), nombre: String(r[3]), producto: idProducto(r[3]), tipo: r[4], antes: Number(r[5]), ahora: Number(r[6]), detalle: String(r[7]), motivo: String(r[8]), persona: String(r[9]), el: texto(r[10], "yyyy-MM-dd HH:mm") };
+  }).filter(function (c) { const e = c.el.slice(0, 10); return c.fecha <= hasta && (c.fecha >= desde || e >= desde && e <= hasta); });
 }
 // La apertura de un día sirve de cierre de emergencia del anterior, y su cierre afecta a la noche siguiente
 function recalcularConVecinos(f) { [sumarDias(f, -1), f, sumarDias(f, 1)].forEach(recalcular); }
@@ -433,10 +459,13 @@ function recalcular(fecha) {
 }
 
 function estado(fecha) {
-  const regs = leerRegistros(sumarDias(fecha, -1), sumarDias(fecha, 1)), v = leerVentas(fecha, fecha)[fecha];
+  const ayer = sumarDias(fecha, -1), todos = leerRegistros(sumarDias(fecha, -2), sumarDias(fecha, 1)), ventas = leerVentas(ayer, fecha), v = ventas[fecha];
+  const regs = todos.filter(function (r) { return r.fecha >= ayer; });
   const personas = {}; regs.forEach(function (r) { personas[r.persona] = 1; });
   return { ok: true, fecha: fecha, productos: visiblesEn(fecha), catalogo: productos().map(function (p) { return { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, activo: !p.baja }; }), recipientes: leerRecipientes(), registros: regs.filter(function (r) { return r.fecha === fecha; }),
-    dia: calcularDia(fecha, regs, v), ventasHora: v ? v.hora : "", sinReconocer: v ? v.sin : "", personas: Object.keys(personas) };
+    dia: calcularDia(fecha, regs, v), hoja: SpreadsheetApp.openById(prop("HOJA_ID")).getUrl(),
+    ayer: { fecha: ayer, filas: calcularDia(ayer, todos, ventas[ayer]).filter(function (x) { return x.venta; }).map(function (x) { return { id: x.id, nombre: x.nombre, dif: x.dif, pct: x.pct, estado: x.estado }; }) },
+    ventasHora: v ? v.hora : "", sinReconocer: v ? v.sin : "", personas: Object.keys(personas) };
 }
 
 /** Suma solo los días con apertura, cierre y ventas, para comparar siempre lo mismo con lo mismo. */
@@ -458,7 +487,7 @@ function calcularSemana(lunes) {
     if (p.unidad === "g") { comparar(o); if (!o.dias) o.estado = "Sin días completos"; }
     return o;
   });
-  return { lunes: lunes, domingo: fin, productos: lista, sinReconocer: Object.keys(sin),
+  return { lunes: lunes, domingo: fin, productos: lista, correcciones: leerCorrecciones(lunes, fin), sinReconocer: Object.keys(sin),
     dias: dias.map(function (d) { return { fecha: d.fecha, filas: d.filas.filter(function (x) { return x.venta; }).map(function (x) { return { id: x.id, dif: x.dif, pct: x.pct, estado: x.estado }; }) }; }) };
 }
 
@@ -485,7 +514,7 @@ function enviarReporte(lunes) {
   const s = calcularSemana(lunes);
   conBloqueo(function () {
     escribirPorClave("Semanal", s.productos.filter(function (p) { return p.unidad === "g"; }).map(function (p) {
-      return [lunes + "|" + p.id, lunes, p.nombre, p.dias, vacio(p.real), vacio(p.teorico), vacio(p.dif), vacio(p.pct), p.merma, p.estado];
+      return [lunes + "|" + p.id, lunes, p.nombre, p.dias, vacio(p.real), vacio(p.teorico), vacio(p.dif), vacio(p.pct), p.merma, p.estado, s.correcciones.filter(function (c) { return c.producto === p.id; }).length];
     }));
   });
   MailApp.sendEmail({ to: prop("CORREOS"), name: "Control de proteína · Tasty Poke Mataró", subject: asunto(s),
@@ -526,6 +555,11 @@ function correoHtml(s, fallo, url) {
   if (s.sinReconocer.length) notas.push("Platos de Ágora que la app no reconoce y no están bien contados: " + s.sinReconocer.join(", ") + ".");
   if (fallo) notas.push("Ágora no respondió para algún día (" + fallo + ").");
   if (notas.length) h += "<ul style=\"padding-left:18px;line-height:1.6\"><li>" + notas.map(esc).join("</li><li>") + "</li></ul>";
+  if (s.correcciones.length) {
+    h += '<h3 style="color:#1D4E3F;margin:18px 0 4px">Pesajes corregidos: ' + s.correcciones.length + '</h3><ul style="padding-left:18px;line-height:1.6">' + s.correcciones.map(function (c) {
+      return "<li>" + esc(dm(c.fecha) + " " + c.hora + ", " + c.nombre + ", " + (c.tipo === "produccion" ? "producción" : c.tipo) + ": " + c.detalle + ". " + c.persona + ", el " + dm(c.el.slice(0, 10)) + " a las " + c.el.slice(11) + (c.motivo ? ". Motivo: " + c.motivo : "")) + "</li>";
+    }).join("") + "</ul>";
+  }
   return h + '<p><a href="' + url + '" style="color:#1D4E3F;font-weight:bold">Abrir la hoja con el detalle por día</a></p></div>';
 }
 
