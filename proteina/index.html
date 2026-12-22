@@ -150,6 +150,7 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
     <div id="oPeso"><label class="marca"><input type="checkbox" id="oVenta" checked>Comparar con las ventas de Ágora. Busca este nombre en los platos y extras</label><label class="marca"><input type="checkbox" id="oLimp">Se pesa también antes de limpiar</label></div>
     <button class="btn sec" id="oBoton">Agregar</button></form>
   <div id="aConex"><h2 style="margin-top:26px">Conexión con Google</h2><form id="fUrl"><div class="campo"><label for="uUrl">URL de la aplicación web</label><input id="uUrl" type="url" autocomplete="off" placeholder="https://script.google.com/…/exec"></div><p class="error" id="uError" role="alert"></p><button class="btn sec">Conectar</button></form></div>
+  <div id="aAviso"><h2 style="margin-top:26px">Aviso diario por correo</h2><label class="marca"><input type="checkbox" id="vActivo">Enviar un correo entre las 11:00 y las 12:00 si ayer faltó un pesaje o hubo una diferencia alta</label><p class="intro" id="vEstado" role="status" style="margin-top:0"></p></div>
   <h2 style="margin-top:26px">Compartir la app</h2><p class="intro" style="margin-top:0">Envía el enlace a tu equipo. Al abrirlo, cada persona escribe su nombre y ya puede pesar. Compártelo solo con ellos: quien lo tenga puede ver y anotar pesajes.</p>
   <button type="button" class="btn sec" id="bCompartir">Compartir enlace</button><p class="intro" id="cEstado" role="status" style="text-align:center"></p>
   <button class="btn txt" id="bSalir" style="margin-top:12px">Cambiar de persona</button>
@@ -174,7 +175,7 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
     <li><b>Cuándo se envía:</b> cada lunes, entre las 12:00 y las 13:00, con la semana anterior de lunes a domingo. Haz antes la apertura del lunes si el domingo no se pesó el cierre.</li>
     <li><b>A dónde se manda:</b> por correo a <b>mataro@tastypokebar.com</b>.</li>
     <li><b>Dónde se guarda:</b> en Google Drive, en la hoja «Control de proteína — Tasty Poke Mataró». La pestaña Semanal tiene el reporte, Diario el detalle de cada día y Registros todos los pesajes y Correcciones los cambios. El correo trae el enlace.</li>
-    <li><b>Aviso diario:</b> entre las 11:00 y las 12:00 llega un correo a la misma dirección, solo si ayer faltó un pesaje o la diferencia pasó de 100 g y del 5 %.</li></ul>
+    <li><b>Aviso diario:</b> está apagado hasta que lo actives en los ajustes. Entre las 11:00 y las 12:00 llega un correo a la misma dirección, solo si ayer faltó un pesaje o la diferencia pasó de 100 g y del 5 %.</li></ul>
     <p id="yHoja"><a target="_blank" rel="noopener">Abrir la hoja de Google</a> (solo para las cuentas con acceso)</p></details>
   <details><summary>Usar varios móviles</summary>
     <p>Todos trabajan sobre el mismo control. Lo que anota uno aparece en los demás en unos 30 segundos.</p>
@@ -285,7 +286,7 @@ async function enviarCola(){
   finally{pintarRed()}}
 let turno=0;
 /* Con la hora mal puesta los pesajes irían a otro día */
-function recibir(d){if(d.ahora){S.reloj=Math.abs(Date.now()-d.ahora)>15*6e4;delete d.ahora}S.datos=d;S.rec=d.recipientes;pon("rec",S.rec);pon("dia."+d.fecha,d);if(d.hoja)pon("hoja",d.hoja);if(d.catalogo){S.catalogo=d.catalogo;pon("catalogo",d.catalogo)}if(d.fecha===jornada())pon("productos",d.productos)}
+function recibir(d){if(d.ahora){S.reloj=Math.abs(Date.now()-d.ahora)>15*6e4;delete d.ahora}if("avisoDiario"in d){S.aviso=d.avisoDiario;delete d.avisoDiario}S.datos=d;S.rec=d.recipientes;pon("rec",S.rec);pon("dia."+d.fecha,d);if(d.hoja)pon("hoja",d.hoja);if(d.catalogo){S.catalogo=d.catalogo;pon("catalogo",d.catalogo)}if(d.fecha===jornada())pon("productos",d.productos)}
 /* silencio = refresco automático: trae lo que pesan los demás dispositivos y solo repinta si algo cambió */
 async function cargar(accion,silencio){
   if(prueba()){pintar();return}
@@ -500,7 +501,12 @@ $("bCompartir").onclick=async()=>{const url=location.origin+location.pathname,di
   if(navigator.share)try{await navigator.share({title:"Control de proteína",text:"Control de proteína de Tasty Poke Mataró",url});return}catch(e){if(e.name==="AbortError")return}
   try{await navigator.clipboard.writeText(url);di("Enlace copiado. Pégalo donde quieras enviarlo.")}catch(e){di("Copia este enlace: "+url)}};
 $("bAyuda").onclick=()=>{const u=enlaceHoja();$("yHoja").hidden=!u;if(u)$("yHoja").querySelector("a").href=u;$("dAyuda").showModal();$("dAyuda").scrollTop=0};
-function abrirAjustes(id){$("cEstado").textContent="";pintarRec();$("dAjustes").showModal();$("dAjustes").scrollTop=0;if(id&&$("rec-"+id))$("rec-"+id).focus()}
+/* Aviso diario: vale para todos los dispositivos. Con un script anterior no aparece */
+function pintarAviso(){$("aAviso").hidden=S.aviso==null;$("vActivo").checked=!!S.aviso}
+$("vActivo").onchange=async()=>{const q=$("vActivo").checked,di=t=>{$("vEstado").textContent=t};$("vActivo").disabled=true;di("Guardando…");
+  try{S.aviso=(await api("aviso",{activo:q})).avisoDiario;di(S.aviso?"Aviso activado para todos.":"Aviso desactivado para todos.")}catch(e){di(e.servidor?e.message:"Hace falta conexión para cambiar el aviso.")}
+  $("vActivo").disabled=false;pintarAviso()};
+function abrirAjustes(id){$("vEstado").textContent="";pintarAviso();$("cEstado").textContent="";pintarRec();$("dAjustes").showModal();$("dAjustes").scrollTop=0;if(id&&$("rec-"+id))$("rec-"+id).focus()}
 $("bAjustes").onclick=()=>abrirAjustes();
 $("pCargar").onclick=()=>abrirAjustes(W.p.id);
 $("dAjustes").addEventListener("close",()=>{if(!$("dPeso").open)return;if(!W.sin&&W.rec!=="mano"&&mesa(W.p.id))W.rec="mesa";pintarPeso()});

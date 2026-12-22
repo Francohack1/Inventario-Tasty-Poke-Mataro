@@ -120,6 +120,7 @@ function doPost(e) {
       return salida(estado(f));
     }
     if (d.accion === "guardar") { conBloqueo(function () { guardar(d.registros || []); }); return salida({ ok: true }); }
+    if (d.accion === "aviso") { PropertiesService.getScriptProperties().setProperty("AVISO_DIARIO", d.activo === true ? "si" : "no"); return salida({ ok: true, avisoDiario: avisoActivo() }); }
     if (d.accion === "anular") { conBloqueo(function () { anularPesaje(d); }); return salida({ ok: true }); }
     if (d.accion === "corregir") { conBloqueo(function () { corregirPesaje(d); }); return salida({ ok: true }); }
     if (d.accion === "tara") { conBloqueo(function () { corregirPesaje({ id: d.id, tara: d.tara, recipiente: d.recipiente, persona: d.persona, k: [d.id, d.marca, d.tara].join("|") }); }); return salida({ ok: true }); } // versión anterior de la app
@@ -493,7 +494,7 @@ function estado(fecha) {
   const ayer = sumarDias(fecha, -1), todos = leerRegistros(sumarDias(fecha, -28), sumarDias(fecha, 1)), ventas = leerVentas(ayer, fecha), v = ventas[fecha];
   const regs = todos.filter(function (r) { return r.fecha >= ayer; });
   const personas = {}; regs.forEach(function (r) { personas[r.persona] = 1; });
-  return { ok: true, fecha: fecha, ahora: Date.now(), productos: visiblesEn(fecha), catalogo: productos().map(function (p) { return { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, sinRec: !!p.sinRec, activo: !p.baja }; }), recipientes: leerRecipientes(), registros: regs.filter(function (r) { return r.fecha === fecha; }),
+  return { ok: true, fecha: fecha, ahora: Date.now(), avisoDiario: avisoActivo(), productos: visiblesEn(fecha), catalogo: productos().map(function (p) { return { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, sinRec: !!p.sinRec, activo: !p.baja }; }), recipientes: leerRecipientes(), registros: regs.filter(function (r) { return r.fecha === fecha; }),
     dia: calcularDia(fecha, regs, v), habitual: habituales(todos, fecha), hoja: SpreadsheetApp.openById(prop("HOJA_ID")).getUrl(),
     ayer: { fecha: ayer, filas: calcularDia(ayer, todos, ventas[ayer]).filter(function (x) { return x.venta; }).map(function (x) { return { id: x.id, nombre: x.nombre, dif: x.dif, pct: x.pct, estado: x.estado }; }) },
     ventasHora: v ? v.hora : "", sinReconocer: v ? v.sin : "", personas: Object.keys(personas) };
@@ -533,9 +534,11 @@ function tareaDiaria() {
   // En el repaso de las 11, con la apertura de hoy ya pesada, avisa si ayer quedó algo por mirar
   if (Number(Utilities.formatDate(new Date(), ZONA, "HH")) >= 10) try { avisarAyer(); } catch (e) { Logger.log("Aviso: " + e.message); }
 }
+/** Se enciende y se apaga desde los ajustes de la app. De entrada está apagado. */
+function avisoActivo() { return prop("AVISO_DIARIO") === "si"; }
 /** Correo solo si ayer faltó un pesaje o la diferencia fue alta. Uno al día como mucho. */
 function avisarAyer() {
-  const f = sumarDias(hoy(), -1); if (prop("AVISO_ENVIADO") === f) return;
+  const f = sumarDias(hoy(), -1); if (!avisoActivo() || prop("AVISO_ENVIADO") === f) return;
   const regs = leerRegistros(sumarDias(f, -1), sumarDias(f, 1)), v = leerVentas(f, f)[f], pesado = regs.some(function (r) { return r.fecha === f; });
   if (!pesado && !(v && Object.keys(v.gramos).some(function (k) { return v.gramos[k] > 0; }))) return; // local cerrado
   const dia = calcularDia(f, regs, v).filter(function (x) { return x.unidad === "g"; });
