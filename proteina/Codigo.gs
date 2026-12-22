@@ -103,7 +103,7 @@ function doPost(e) {
   const cache = CacheService.getScriptCache();
   const fallos = Number(cache.get("fallos") || 0);
   if (fallos >= 15) return salida({ ok: false, codigo: "espera", error: "Demasiados intentos. Prueba en 10 minutos." });
-  if (String(d.pin || "") !== prop("PIN")) {
+  if (!prop("PIN") || String(d.pin || "") !== prop("PIN")) {
     cache.put("fallos", String(fallos + 1), 600);
     return salida({ ok: false, codigo: "pin", error: "PIN incorrecto" });
   }
