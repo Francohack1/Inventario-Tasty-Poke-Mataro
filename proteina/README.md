@@ -15,6 +15,8 @@ App: https://francohack1.github.io/Inventario-Tasty-Poke-Mataro/proteina/
 
 **Correcciones:** al corregir un pesaje, el valor anterior queda en la pestaña `Correcciones` y sale en el reporte semanal.
 
+**Aviso diario:** entre las 11:00 y las 12:00, un correo solo si ayer faltó un pesaje o la diferencia fue alta.
+
 **Cálculo:** consumo real = apertura + producción − merma − cierre. Diferencia = ventas − consumo real (negativa = falta producto).
 
 **No subir nunca a este repositorio** la clave de Ágora: va solo en el script de Google.

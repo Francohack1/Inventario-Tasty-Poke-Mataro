@@ -16,6 +16,7 @@ const AJUSTES = {
 };
 
 const ZONA = "Europe/Madrid";
+const APP = "https://francohack1.github.io/Inventario-Tasty-Poke-Mataro/proteina/";
 const AVISO_PCT = 5;      // Aviso si la desviación pasa de este %
 const AVISO_GRAMOS = 100; // ...y además de estos gramos (evita avisos por ruido de balanza)
 
@@ -42,7 +43,7 @@ const HOJAS = {
   Semanal: ["Clave", "Semana desde", "Producto", "Días completos", "Consumo real (g)", "Ventas Ágora (g)", "Diferencia (g)", "Diferencia (%)", "Merma (g)", "Estado", "Correcciones"],
   Ventas: ["Clave", "Fecha", "Producto", "Gramos", "Raciones", "Actualizado", "Sin reconocer"],
   Recipientes: ["ID", "Nombre", "Peso (g)"],
-  Productos: ["ID", "Nombre", "Unidad", "Comparar con ventas", "Pesar antes de limpiar", "Alta", "Baja desde"]
+  Productos: ["ID", "Nombre", "Unidad", "Comparar con ventas", "Pesar antes de limpiar", "Alta", "Baja desde", "Sin recipiente"]
 };
 
 /* ───────────── Instalación ───────────── */
@@ -119,6 +120,7 @@ function doPost(e) {
       return salida(estado(f));
     }
     if (d.accion === "guardar") { conBloqueo(function () { guardar(d.registros || []); }); return salida({ ok: true }); }
+    if (d.accion === "anular") { conBloqueo(function () { anularPesaje(d); }); return salida({ ok: true }); }
     if (d.accion === "corregir") { conBloqueo(function () { corregirPesaje(d); }); return salida({ ok: true }); }
     if (d.accion === "tara") { conBloqueo(function () { corregirPesaje({ id: d.id, tara: d.tara, recipiente: d.recipiente, persona: d.persona, k: [d.id, d.marca, d.tara].join("|") }); }); return salida({ ok: true }); } // versión anterior de la app
     if (d.accion === "recipientes") { conBloqueo(function () { guardarRecipientes(d.lista || []); }); return salida({ ok: true, recipientes: leerRecipientes() }); }
@@ -167,7 +169,7 @@ function productos() {
   if (_productos) return _productos;
   const f = hoja("Productos") ? filas("Productos").filter(function (r) { return r[0] && r[1]; }) : [];
   _productos = f.length ? f.map(function (r) {
-    return { id: String(r[0]), nombre: String(r[1]), unidad: r[2] === "ud" ? "ud" : "g", venta: r[3] === "Sí", limpieza: r[4] === "Sí", alta: texto(r[5]), baja: texto(r[6]) };
+    return { id: String(r[0]), nombre: String(r[1]), unidad: r[2] === "ud" ? "ud" : "g", venta: r[3] === "Sí", limpieza: r[4] === "Sí", alta: texto(r[5]), baja: texto(r[6]), sinRec: r[7] === "Sí" };
   }) : PRODUCTOS_BASE;
   return _productos;
 }
@@ -194,6 +196,7 @@ function cambiarProducto(d, fecha) {
     }
   } else if (!p) throw new Error("No se encontró ese producto");
   else if (d.op === "activar") p.baja = "";
+  else if (d.op === "recipiente") p.sinRec = !!d.sinRec;
   else if (d.op === "quitar") {
     if (p.baja) return; // ya lo quitó otro dispositivo
     if (lista.filter(function (x) { return !x.baja; }).length < 2) throw new Error("Tiene que quedar al menos un producto");
@@ -202,7 +205,8 @@ function cambiarProducto(d, fecha) {
 
   const h = crearHoja(SpreadsheetApp.openById(prop("HOJA_ID")), "Productos");
   asegurarFilas(h, lista.length);
-  h.getRange(2, 1, lista.length, 7).setValues(lista.map(function (x) { return [x.id, x.nombre, x.unidad, x.venta ? "Sí" : "No", x.limpieza ? "Sí" : "No", x.alta || "", x.baja || ""]; }));
+  h.getRange(1, 1, 1, HOJAS.Productos.length).setValues([HOJAS.Productos]);
+  h.getRange(2, 1, lista.length, 8).setValues(lista.map(function (x) { return [x.id, x.nombre, x.unidad, x.venta ? "Sí" : "No", x.limpieza ? "Sí" : "No", x.alta || "", x.baja || "", x.sinRec ? "Sí" : "No"]; }));
   SpreadsheetApp.flush(); _productos = null;
   if (p.baja) filas("Diario").forEach(function (r, i) { if (r[2] === p.nombre && texto(r[1]) >= p.baja) hoja("Diario").getRange(i + 2, 15).setValue("Quitado del control"); });
   else recalcular(fecha);
@@ -268,6 +272,23 @@ function corregirPesaje(d) {
   const h = hoja("Registros");
   h.getRange(i + 2, 8, 1, 5).setValues([[b, falta(d.recipiente) ? r[8] : limpio(d.recipiente, 60), t, n, a || ""]]);
   h.getRange(i + 2, 16).setValue(r[15] ? r[15] + " | " + linea : linea);
+  SpreadsheetApp.flush();
+  recalcularConVecinos(texto(r[1]));
+}
+/** Descarta un pesaje: deja de contar, pero sigue en la hoja y sale en el reporte. Para recuperarlo, borrar el nombre en "Anulado por". */
+function anularPesaje(d) {
+  const f = filas("Registros"); let i = 0;
+  while (i < f.length && String(f[i][0]) !== String(d.id)) i++;
+  if (i === f.length) throw new Error("No se encontró ese pesaje");
+  const r = f[i]; if (r[14]) return; // ya anulado o reenvío
+  const quien = limpio(d.persona, 40) || "App", motivo = limpio(d.motivo, 100).replace(/\|/g, "/"), ahora = Utilities.formatDate(new Date(), ZONA, "yyyy-MM-dd HH:mm");
+  const detalle = "anulado, eran " + r[10] + (r[6] === "g" ? " g" : " ud"), clave = "anular " + r[0];
+  const c = crearHoja(SpreadsheetApp.openById(prop("HOJA_ID")), "Correcciones");
+  if (!filas("Correcciones").some(function (x) { return String(x[0]) === clave && String(x[10]) === ahora; })) {
+    asegurarFilas(c, 1);
+    c.getRange(c.getLastRow() + 1, 1, 1, 11).setValues([[clave, texto(r[1]), texto(r[2], "HH:mm"), r[5], r[4], r[10], "", detalle, motivo, quien, ahora]]);
+  }
+  hoja("Registros").getRange(i + 2, 15).setValue(quien);
   SpreadsheetApp.flush();
   recalcularConVecinos(texto(r[1]));
 }
@@ -460,12 +481,20 @@ function recalcular(fecha) {
   }));
 }
 
+/** Peso habitual (mediana de las últimas 4 semanas) por tipo y producto, para avisar de números raros. Con menos de 5 pesajes no opina. */
+function habituales(regs, fecha) {
+  const l = {}, o = {};
+  regs.forEach(function (r) { if (r.unidad === "g" && r.neto > 0 && r.fecha < fecha) { const k = r.tipo + "|" + r.producto; (l[k] = l[k] || []).push(r.neto); } });
+  Object.keys(l).forEach(function (k) { if (l[k].length >= 5) o[k] = l[k].sort(function (a, b) { return a - b; })[Math.floor(l[k].length / 2)]; });
+  return o;
+}
+
 function estado(fecha) {
-  const ayer = sumarDias(fecha, -1), todos = leerRegistros(sumarDias(fecha, -2), sumarDias(fecha, 1)), ventas = leerVentas(ayer, fecha), v = ventas[fecha];
+  const ayer = sumarDias(fecha, -1), todos = leerRegistros(sumarDias(fecha, -28), sumarDias(fecha, 1)), ventas = leerVentas(ayer, fecha), v = ventas[fecha];
   const regs = todos.filter(function (r) { return r.fecha >= ayer; });
   const personas = {}; regs.forEach(function (r) { personas[r.persona] = 1; });
-  return { ok: true, fecha: fecha, ahora: Date.now(), productos: visiblesEn(fecha), catalogo: productos().map(function (p) { return { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, activo: !p.baja }; }), recipientes: leerRecipientes(), registros: regs.filter(function (r) { return r.fecha === fecha; }),
-    dia: calcularDia(fecha, regs, v), hoja: SpreadsheetApp.openById(prop("HOJA_ID")).getUrl(),
+  return { ok: true, fecha: fecha, ahora: Date.now(), productos: visiblesEn(fecha), catalogo: productos().map(function (p) { return { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, sinRec: !!p.sinRec, activo: !p.baja }; }), recipientes: leerRecipientes(), registros: regs.filter(function (r) { return r.fecha === fecha; }),
+    dia: calcularDia(fecha, regs, v), habitual: habituales(todos, fecha), hoja: SpreadsheetApp.openById(prop("HOJA_ID")).getUrl(),
     ayer: { fecha: ayer, filas: calcularDia(ayer, todos, ventas[ayer]).filter(function (x) { return x.venta; }).map(function (x) { return { id: x.id, nombre: x.nombre, dif: x.dif, pct: x.pct, estado: x.estado }; }) },
     ventasHora: v ? v.hora : "", sinReconocer: v ? v.sin : "", personas: Object.keys(personas) };
 }
@@ -501,6 +530,25 @@ function tareaDiaria() {
     try { actualizarVentas(f); } catch (e) { Logger.log(f + ": " + e.message); }
     conBloqueo(function () { recalcular(f); });
   }
+  // En el repaso de las 11, con la apertura de hoy ya pesada, avisa si ayer quedó algo por mirar
+  if (Number(Utilities.formatDate(new Date(), ZONA, "HH")) >= 10) try { avisarAyer(); } catch (e) { Logger.log("Aviso: " + e.message); }
+}
+/** Correo solo si ayer faltó un pesaje o la diferencia fue alta. Uno al día como mucho. */
+function avisarAyer() {
+  const f = sumarDias(hoy(), -1); if (prop("AVISO_ENVIADO") === f) return;
+  const regs = leerRegistros(sumarDias(f, -1), sumarDias(f, 1)), v = leerVentas(f, f)[f], pesado = regs.some(function (r) { return r.fecha === f; });
+  if (!pesado && !(v && Object.keys(v.gramos).some(function (k) { return v.gramos[k] > 0; }))) return; // local cerrado
+  const dia = calcularDia(f, regs, v).filter(function (x) { return x.unidad === "g"; });
+  const falta = dia.filter(function (x) { return /pendiente|Sin pesar/.test(x.estado); }), dif = dia.filter(function (x) { return /^(Falta|Sobra|Revisar)/.test(x.estado); });
+  if (!falta.length && !dif.length && v) return;
+  const l = dif.map(function (x) { return x.estado === "Revisar pesajes" ? x.nombre + ": el consumo sale negativo. Revisa los pesajes." : x.nombre + ": " + (x.dif < 0 ? "faltan " : "sobran ") + kg(Math.abs(x.dif)) + (x.pct == null ? "" : " (" + pc(x.pct) + ")") + "."; });
+  if (!pesado) l.push("No se pesó nada en todo el día.");
+  else falta.forEach(function (x) { l.push(x.nombre + ": " + ({ "Apertura pendiente": "faltó pesar la apertura.", "Cierre pendiente": "falta el cierre, y hoy todavía no se ha pesado la apertura." }[x.estado] || "no se pesó.")); });
+  if (!v) l.push("No se han podido leer las ventas de Ágora.");
+  const res = [dif.length ? dif.map(function (x) { return x.nombre.toLowerCase(); }).join(", ") + " con diferencia" : "", falta.length ? (falta.length === 1 ? "1 producto" : falta.length + " productos") + " sin completar" : "", v ? "" : "sin ventas"].filter(String).join(" y ");
+  MailApp.sendEmail({ to: prop("CORREOS"), name: "Control de proteína · Tasty Poke Mataró", subject: "Proteína, aviso del " + dm(f) + ": " + res,
+    htmlBody: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1c2723;max-width:640px"><h2 style="color:#1D4E3F;margin:0 0 8px">Aviso del ' + dm(f) + '</h2><ul style="padding-left:18px;line-height:1.6"><li>' + l.map(esc).join("</li><li>") + '</li></ul><p><a href="' + APP + '" style="color:#1D4E3F;font-weight:bold">Abrir la app</a></p></div>' });
+  PropertiesService.getScriptProperties().setProperty("AVISO_ENVIADO", f);
 }
 function reporteSemanal() { enviarReporte(sumarDias(lunesDe(hoy()), -7)); }
 /** Para probar el correo sin esperar al lunes: envía la semana en curso. */
@@ -558,7 +606,7 @@ function correoHtml(s, fallo, url) {
   if (fallo) notas.push("Ágora no respondió para algún día (" + fallo + ").");
   if (notas.length) h += "<ul style=\"padding-left:18px;line-height:1.6\"><li>" + notas.map(esc).join("</li><li>") + "</li></ul>";
   if (s.correcciones.length) {
-    h += '<h3 style="color:#1D4E3F;margin:18px 0 4px">Pesajes corregidos: ' + s.correcciones.length + '</h3><ul style="padding-left:18px;line-height:1.6">' + s.correcciones.map(function (c) {
+    h += '<h3 style="color:#1D4E3F;margin:18px 0 4px">Pesajes corregidos o anulados: ' + s.correcciones.length + '</h3><ul style="padding-left:18px;line-height:1.6">' + s.correcciones.map(function (c) {
       return "<li>" + esc(dm(c.fecha) + " " + c.hora + ", " + c.nombre + ", " + (c.tipo === "produccion" ? "producción" : c.tipo) + ": " + c.detalle + ". " + c.persona + ", el " + dm(c.el.slice(0, 10)) + " a las " + c.el.slice(11) + (c.motivo ? ". Motivo: " + c.motivo : "")) + "</li>";
     }).join("") + "</ul>";
   }
