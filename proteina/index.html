@@ -129,7 +129,7 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
   <div class="fila"><h2 id="pTitulo"></h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="balanza" aria-live="polite"><div class="g" id="pNeto"></div><div class="c" id="pCuenta"></div></div>
   <div class="campo"><label for="pBruto" id="pEtiq"></label><div class="con"><input id="pBruto" class="num" inputmode="decimal" autocomplete="off"><div class="un" id="pUn" role="group" aria-label="Unidad"><button type="button" data-u="g">g</button><button type="button" data-u="kg">kg</button></div></div></div>
-  <div class="campo" id="cRec"><div class="et">Recipiente</div><div class="chips" id="pRec"></div><p class="det" id="pAviso">Guarda el peso de este recipiente en Configuración y saldrá solo cada vez.</p></div>
+  <div class="campo" id="cRec"><div class="et">Recipiente</div><div class="chips" id="pRec"></div><div class="aviso" id="pAviso" role="alert"><b id="pAvisoT"></b><br>Si lo pesas con recipiente, ese peso se contaría como producto. Carga el peso del recipiente vacío o elige «Otro peso».<br><button type="button" class="aj" style="max-width:none;color:inherit" id="pCargar">Cargar peso</button></div></div>
   <div class="campo" id="cTara"><label for="pTara">Peso del recipiente vacío (g)</label><input id="pTara" class="num" inputmode="numeric" autocomplete="off"></div>
   <div class="campo" id="cAntes"><label for="pAntes">Peso antes de limpiar, en g (opcional)</label><input id="pAntes" class="num" inputmode="numeric" autocomplete="off"></div>
   <div class="campo" id="cMotivo"><div class="et">Motivo</div><div class="chips" id="pMotivo"></div></div>
@@ -326,9 +326,11 @@ function vAyer(){const a=S.datos&&S.datos.fecha===S.fecha&&S.fecha===jornada()&&
 function vPesar(tipo){
   const ps=PROD.filter(p=>p.unidad==="g"),hechos=ps.filter(p=>de(tipo,p.id).length).length;
   const t=hechos===ps.length?"Todo pesado.":tipo==="apertura"?"Pesa lo que ya está cortado o abierto, en barra y en nevera, antes de empezar a servir.":"Pesa lo que queda cortado o abierto, en barra y en nevera, después del último pedido.";
-  return`${tipo==="apertura"?vAyer():""}<p class="intro">${t} <b>${hechos} de ${ps.length}</b></p><div class="lista">`+ps.map(p=>{
+  const alguno=ps.some(p=>mesa(p.id)),alerta=!alguno&&S.datos&&!prueba()?'<div class="aviso" role="alert"><b>No hay pesos de recipientes cargados.</b><br>Si pesas con recipiente, su peso se contaría como producto.<br><button class="aj" style="max-width:none;color:inherit" data-cargar>Cargar pesos</button></div>':"";
+  return`${alerta}${tipo==="apertura"?vAyer():""}<p class="intro">${t} <b>${hechos} de ${ps.length}</b></p><div class="lista">`+ps.map(p=>{
     const l=de(tipo,p.id),x=S.datos&&S.datos.fecha===S.fecha&&S.datos.dia.find(d=>d.id===p.id);let s="",o="";
     if(tipo==="apertura"&&l.length&&x&&x.noche!=null&&Math.abs(x.noche)>100){s=`${g(Math.abs(x.noche))} ${x.noche<0?"menos":"más"} que el cierre anterior. Vuelve a pesar para confirmar.`;o=" ojo"}
+    if(!s&&alguno&&!mesa(p.id)){s="Sin peso de recipiente cargado";o=" ojo"}
     return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b>${s?`<small class="${o}">${s}</small>`:""}</span>${l.length?`<span class="val">${g(suma(l))}</span>`:""}<span class="pesar">${l.length?"Sumar":"Pesar"}</span></button>${detalle(l)}`}).join("")+"</div>"+(tipo==="cierre"&&hechos?'<button class="btn" data-tab="resumen" style="margin-top:14px">Terminar cierre y ver resumen</button>':"")}
 /* Pesajes ya guardados de un producto. Se pueden corregir y queda anotado */
 function detalle(l){return l.length?`<ul class="det2">`+[...l].sort((a,b)=>a.hora.localeCompare(b.hora)).map(r=>`<li><span class="n"><b>${r.unidad==="g"?g(r.neto):r.neto+" ud"}</b><small>${r.unidad==="g"&&r.tara?`${miles(r.bruto)} − ${miles(r.tara)} ${r.recipiente&&r.recipiente!=="Otro recipiente"?esc(r.recipiente.toLowerCase()):"recipiente"}`:r.unidad==="g"&&r.bruto&&(r.tipo==="apertura"||r.tipo==="cierre")?"Sin recipiente":""}${r.unidad==="g"&&r.bruto&&(r.tara||r.tipo==="apertura"||r.tipo==="cierre")?"<br>":""}${esc([r.hora,r.persona,r.motivo].filter(Boolean).join(", "))}${r.ajustes?`<br><em>Corregido:</em> ${esc(r.ajustes.split(" | ").pop())}`:""}</small></span><button type="button" class="aj" data-ajustar="${esc(r.id)}" aria-label="Corregir el pesaje de las ${esc(r.hora)}">Corregir</button></li>`).join("")+"</ul>":""}
@@ -381,7 +383,7 @@ function pintarPeso(){
   document.querySelectorAll("#pUn button").forEach(x=>{x.classList.toggle("on",x.dataset.u===W.u);x.setAttribute("aria-pressed",x.dataset.u===W.u)});
   $("cTara").hidden=uds||W.rec!=="mano";
   const ch=(k,v,txt)=>`<button type="button" class="chip ${k===v?"on":""}" aria-pressed="${k===v}" data-v="${esc(k)}">${txt}</button>`;
-  const m=mesa(W.p.id);$("pRec").innerHTML=(m?ch("mesa",W.rec,`Mesa fría <small>${miles(m.peso)} g</small>`):"")+ch("mano",W.rec,"Otro peso")+ch("no",W.rec,"Sin recipiente");$("pAviso").hidden=W.sin||!!m;
+  const m=mesa(W.p.id);$("pRec").innerHTML=(m?ch("mesa",W.rec,`Mesa fría <small>${miles(m.peso)} g</small>`):"")+ch("mano",W.rec,"Otro peso")+ch("no",W.rec,"Sin recipiente");$("pAviso").hidden=W.sin||!!m||W.rec==="mano";$("pAvisoT").textContent=`No hay peso de recipiente cargado para ${W.p.nombre}.`;
   $("pMotivo").innerHTML=MOTIVOS.map(m=>ch(m,W.motivo,m)).join("");}
 function guardarPeso(cero){
   const uds=W.p.unidad==="ud",er=t=>{$("pError").textContent=t;$("pError").scrollIntoView({block:"nearest"});return false};
@@ -457,6 +459,7 @@ document.addEventListener("click",e=>{
   if("cerrar"in d)b.closest("dialog").close();
   else if(d.tab)irA(d.tab);
   else if("ayer"in d){ir(-1);irA("resumen")}
+  else if("cargar"in d)abrirAjustes(PROD.find(p=>p.unidad==="g")?.id);
   else if("visto"in d){pon("rechazados",[]);pintar()}
   else if(d.quitar||d.activar)cambiarProd(d.quitar?"quitar":"activar",d.quitar||d.activar);
   else if(d.pesar)abrirPeso(d.pesar,d.tipo);
@@ -474,7 +477,10 @@ $("pCero").onclick=()=>{if(guardarPeso(true))trasGuardar()};
 $("bAntes").onclick=()=>ir(-1);$("bDespues").onclick=()=>ir(1);
 function ir(n){const f=mas(S.fecha,n);if(f>jornada())return;S.fecha=f;S.semana=null;S.datos=lee("dia."+f,null);pintar();cargar();if(S.tab==="resumen")cargarSemana()}
 $("bAyuda").onclick=()=>{const u=enlaceHoja();$("yHoja").hidden=!u;if(u)$("yHoja").querySelector("a").href=u;$("dAyuda").showModal();$("dAyuda").scrollTop=0};
-$("bAjustes").onclick=()=>{pintarRec();$("dAjustes").showModal()};
+function abrirAjustes(id){pintarRec();$("dAjustes").showModal();$("dAjustes").scrollTop=0;if(id&&$("rec-"+id))$("rec-"+id).focus()}
+$("bAjustes").onclick=()=>abrirAjustes();
+$("pCargar").onclick=()=>abrirAjustes(W.p.id);
+$("dAjustes").addEventListener("close",()=>{if(!$("dPeso").open)return;if(!W.sin&&W.rec!=="mano"&&mesa(W.p.id))W.rec="mesa";pintarPeso()});
 $("fRec").oninput=()=>{$("rError").textContent=""};
 $("fRec").onsubmit=async e=>{e.preventDefault();const l=[];
   for(const p of PROD.filter(x=>x.unidad==="g")){const v=leerPeso($("rec-"+p.id).value,"g");if(typeof v==="string"||v>=20000){$("rec-"+p.id).focus();return $("rError").textContent=`${p.nombre}: ${typeof v==="string"?v:"es demasiado peso, revísalo."}`}const m=mesa(p.id);if((v||0)!==(m?m.peso:0))l.push({id:p.id,nombre:p.nombre,peso:v||0})}
