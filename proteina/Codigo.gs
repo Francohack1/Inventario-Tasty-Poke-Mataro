@@ -108,7 +108,8 @@ function doGet() { return salida({ ok: true, app: "proteina" }); }
 
 function doPost(e) {
   let d; _productos = null;
-  try { d = JSON.parse(e.postData.contents); } catch (x) { return salida({ ok: false, error: "Petición no válida" }); }
+  try { d = JSON.parse(e.postData.contents); } catch (x) { d = null; }
+  if (!d || typeof d !== "object") return salida({ ok: false, error: "Petición no válida" });
   try {
     if (d.accion === "estado") return salida(estado(fechaValida(d.fecha)));
     if (d.accion === "semana") return salida({ ok: true, semana: calcularSemana(lunesDe(fechaValida(d.fecha))) });
@@ -122,7 +123,7 @@ function doPost(e) {
     if (d.accion === "tara") { conBloqueo(function () { corregirPesaje({ id: d.id, tara: d.tara, recipiente: d.recipiente, persona: d.persona, k: [d.id, d.marca, d.tara].join("|") }); }); return salida({ ok: true }); } // versión anterior de la app
     if (d.accion === "recipientes") { conBloqueo(function () { guardarRecipientes(d.lista || []); }); return salida({ ok: true, recipientes: leerRecipientes() }); }
     if (d.accion === "recipiente") { conBloqueo(function () { cambiarRecipientes(d.cambios || []); }); return salida({ ok: true, recipientes: leerRecipientes() }); }
-    if (d.accion === "producto") { const f = fechaValida(d.fecha); conBloqueo(function () { cambiarProducto(d, f); }); return salida(estado(f)); }
+    if (d.accion === "producto") { const f = fechaGuardar(d.fecha); conBloqueo(function () { cambiarProducto(d, f); }); return salida(estado(f)); }
     return salida({ ok: false, error: "Acción desconocida" });
   } catch (x) {
     return salida({ ok: false, error: x.message });
@@ -215,14 +216,15 @@ function guardar(lista) {
   const ya = {}; filas("Registros").forEach(function (r) { ya[String(r[0])] = 1; });
   const nuevas = [], fechas = {};
   lista.forEach(function (r) {
-    const id = String(r.id || "").slice(0, 60);
-    if (!id || ya[id]) return; // reenvío de algo ya guardado
+    const id = String(r.id || "");
+    if (!idValido(id)) throw new Error("Registro no válido");
+    if (ya[id]) return; // reenvío de algo ya guardado
     const p = productos().filter(function (x) { return x.id === r.producto; })[0];
     if (!p || TIPOS.indexOf(r.tipo) < 0) throw new Error("Registro no válido");
-    const f = fechaValida(r.fecha);
+    const f = fechaGuardar(r.fecha);
     let bruto = numero(r.bruto), tara = numero(r.tara) || 0, neto;
     if (p.unidad === "g") { neto = Math.round(bruto - tara); } else { neto = bruto; tara = 0; }
-    if (bruto == null || !isFinite(neto) || neto < 0 || neto > 100000) throw new Error("Peso no válido en " + p.nombre);
+    if (bruto == null || !isFinite(neto) || tara < 0 || neto < 0 || neto > 100000) throw new Error("Peso no válido en " + p.nombre);
     const antes = numero(r.antes);
     ya[id] = 1; fechas[f] = 1;
     nuevas.push([id, f, /^\d\d:\d\d$/.test(r.hora) ? r.hora : Utilities.formatDate(new Date(), ZONA, "HH:mm"), limpio(r.persona, 40), r.tipo, p.nombre, p.unidad,
@@ -258,7 +260,7 @@ function corregirPesaje(d) {
   if (a !== a0) cambios.push("antes de limpiar de " + a0 + " a " + a + u);
   const detalle = cambios.join(", "), linea = detalle + ". " + quien + ", " + dm(ahora.slice(0, 10)) + " " + ahora.slice(11) + (motivo ? ". " + motivo : "");
 
-  const c = crearHoja(SpreadsheetApp.openById(prop("HOJA_ID")), "Correcciones"), clave = String(d.k || "").slice(0, 120) || Utilities.getUuid();
+  const c = crearHoja(SpreadsheetApp.openById(prop("HOJA_ID")), "Correcciones"), clave = String(d.k || "").replace(/[^\w|:/ -]/g, "").slice(0, 120) || Utilities.getUuid();
   if (!filas("Correcciones").some(function (x) { return String(x[0]) === clave; })) {
     asegurarFilas(c, 1);
     c.getRange(c.getLastRow() + 1, 1, 1, 11).setValues([[clave, texto(r[1]), texto(r[2], "HH:mm"), r[5], r[4], n0, n, detalle, motivo, quien, ahora]]);
@@ -311,7 +313,7 @@ function cambiarRecipientes(cambios) {
 function guardarRecipientes(lista) {
   const v = lista.slice(0, 60).map(function (r) {
     const peso = Number(r.peso);
-    if (!(peso > 0 && peso < 20000)) throw new Error("Peso de recipiente no válido");
+    if (!idValido(r.id) || !(peso > 0 && peso < 20000)) throw new Error("Peso de recipiente no válido");
     return [String(r.id).slice(0, 60), limpio(r.nombre, 60), Math.round(peso)];
   });
   const h = hoja("Recipientes"), u = h.getLastRow();
@@ -358,7 +360,7 @@ const ESPECIALIDADES = [
 function tamano(n) {
   if (/\b(gd|gde|grande|1000 ?ml|g)\b/i.test(n)) return "G";
   if (/\b(pq|500 ?ml)\b|peque/i.test(n)) return "P";
-  if (/\b(md|med|mediano|750 ?ml|m)\b/i.test(n)) return "M";
+  if (/\b(md|med|median[oa]|750 ?ml|m)\b/i.test(n)) return "M";
   return "";
 }
 function proteinaDe(n) {
@@ -462,7 +464,7 @@ function estado(fecha) {
   const ayer = sumarDias(fecha, -1), todos = leerRegistros(sumarDias(fecha, -2), sumarDias(fecha, 1)), ventas = leerVentas(ayer, fecha), v = ventas[fecha];
   const regs = todos.filter(function (r) { return r.fecha >= ayer; });
   const personas = {}; regs.forEach(function (r) { personas[r.persona] = 1; });
-  return { ok: true, fecha: fecha, productos: visiblesEn(fecha), catalogo: productos().map(function (p) { return { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, activo: !p.baja }; }), recipientes: leerRecipientes(), registros: regs.filter(function (r) { return r.fecha === fecha; }),
+  return { ok: true, fecha: fecha, ahora: Date.now(), productos: visiblesEn(fecha), catalogo: productos().map(function (p) { return { id: p.id, nombre: p.nombre, unidad: p.unidad, venta: p.venta, activo: !p.baja }; }), recipientes: leerRecipientes(), registros: regs.filter(function (r) { return r.fecha === fecha; }),
     dia: calcularDia(fecha, regs, v), hoja: SpreadsheetApp.openById(prop("HOJA_ID")).getUrl(),
     ayer: { fecha: ayer, filas: calcularDia(ayer, todos, ventas[ayer]).filter(function (x) { return x.venta; }).map(function (x) { return { id: x.id, nombre: x.nombre, dif: x.dif, pct: x.pct, estado: x.estado }; }) },
     ventasHora: v ? v.hora : "", sinReconocer: v ? v.sin : "", personas: Object.keys(personas) };
@@ -566,6 +568,10 @@ function correoHtml(s, fallo, url) {
 /* ───────────── Fechas ───────────── */
 
 function hoy() { return Utilities.formatDate(new Date(), ZONA, "yyyy-MM-dd"); }
-function fechaValida(f) { if (!/^20\d\d-\d\d-\d\d$/.test(String(f))) throw new Error("Fecha no válida"); return String(f); }
+function fechaValida(f) { if (!/^20\d\d-(0[1-9]|1[0-2])-\d\d$/.test(String(f)) || sumarDias(String(f), 0) !== String(f)) throw new Error("Fecha no válida"); return String(f); }
+/** Para guardar: ni días que no existen ni días futuros (móvil con la fecha mal puesta). */
+function fechaGuardar(f) { f = fechaValida(f); if (f > hoy()) throw new Error("Fecha no válida: revisa la fecha y la hora del dispositivo"); return f; }
+/** Los identificadores los crea la app: solo letras, números y guiones, para que nadie meta fórmulas en la hoja. */
+function idValido(v) { return /^[\w-]{1,60}$/.test(String(v)); }
 function sumarDias(f, n) { const p = f.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10); }
 function lunesDe(f) { const p = f.split("-"), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay(); return sumarDias(f, -((d + 6) % 7)); }

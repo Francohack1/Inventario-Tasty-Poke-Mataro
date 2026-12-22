@@ -252,7 +252,7 @@ let tt;function tostar(t){$("tostada").textContent=t;$("tostada").classList.add(
 async function api(accion,extra){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),45000);
   try{const r=await fetch(url(),{method:"POST",body:JSON.stringify({accion,...extra}),signal:c.signal});
-    const j=await r.json();if(!j.ok){const e=new Error(j.error==="Acción desconocida"?"Falta publicar la última versión del script de Google.":j.error||"Error");e.servidor=true;throw e}return j}
+    const j=await r.json().catch(()=>{if(c.signal.aborted)throw new Error("tiempo");const e=new Error("Google no respondió bien. Se reintenta solo.");e.servidor=true;throw e});if(!j.ok){const e=new Error(j.error==="Acción desconocida"?"Falta publicar la última versión del script de Google.":j.error||"Error");e.servidor=true;throw e}return j}
   finally{clearTimeout(t)}}
 const cola=()=>lee("cola",[]);
 const clave=x=>x.id||x.k||JSON.stringify(x);
@@ -280,16 +280,17 @@ async function enviarCola(){
   catch(e){S.linea=!!e.servidor;S.error=e.servidor?e.message:""}
   finally{pintarRed()}}
 let turno=0;
-function recibir(d){S.datos=d;S.rec=d.recipientes;pon("rec",S.rec);pon("dia."+d.fecha,d);if(d.hoja)pon("hoja",d.hoja);if(d.catalogo){S.catalogo=d.catalogo;pon("catalogo",d.catalogo)}if(d.fecha===jornada())pon("productos",d.productos)}
+/* Con la hora mal puesta los pesajes irían a otro día */
+function recibir(d){if(d.ahora){S.reloj=Math.abs(Date.now()-d.ahora)>15*6e4;delete d.ahora}S.datos=d;S.rec=d.recipientes;pon("rec",S.rec);pon("dia."+d.fecha,d);if(d.hoja)pon("hoja",d.hoja);if(d.catalogo){S.catalogo=d.catalogo;pon("catalogo",d.catalogo)}if(d.fecha===jornada())pon("productos",d.productos)}
 /* silencio = refresco automático: trae lo que pesan los demás dispositivos y solo repinta si algo cambió */
 async function cargar(accion,silencio){
   if(prueba()){pintar();return}
-  const n=++turno,f=S.fecha,antes=silencio?JSON.stringify([S.datos,S.error,S.linea]):"";if(!silencio){S.cargando=true;pintarRed()}
+  const n=++turno,f=S.fecha,foto=()=>JSON.stringify([S.datos,S.error,S.linea,S.reloj]),antes=silencio?foto():"";if(!silencio){S.cargando=true;pintarRed()}
   try{await enviar();let d,av="";
     try{d=await api(accion||"estado",{fecha:f})}catch(e){if(accion!=="ventas"||!e.servidor)throw e;av=e.message;d=await api("estado",{fecha:f})} // sin Ágora, el día se ve igual
     if(n!==turno)return;recibir(d);S.linea=true;S.error=av}
   catch(e){if(n!==turno)return;S.linea=!!e.servidor;S.error=e.servidor?e.message:"";if(!S.datos||S.datos.fecha!==f)S.datos=lee("dia."+f,null)}
-  finally{if(n===turno){S.cargando=false;if(silencio&&antes===JSON.stringify([S.datos,S.error,S.linea]))pintarRed();else pintar()}}}
+  finally{if(n===turno){S.cargando=false;if(silencio&&antes===foto())pintarRed();else pintar()}}}
 async function cargarSemana(){if(prueba())return;const f=S.fecha;try{const r=await api("semana",{fecha:f});if(f===S.fecha){S.semana=r.semana;if(S.tab==="resumen")pintar()}}catch(e){}}
 
 /* ── registros del día (guardados + pendientes) ── */
@@ -316,8 +317,9 @@ function pintar(){
   $("nav").innerHTML=Object.keys(ICO).map(t=>`<button data-tab="${t}" class="${t===S.tab?"on":""}" ${t===S.tab?'aria-current="page"':""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[t]}</svg>${TITULO[t]}</button>`).join("");
   const av=prueba()?'<div class="aviso">Modo de prueba: lo que cargues queda solo en este dispositivo y no va al Excel.</div>':"";
   const re=lee("rechazados",[]),avr=re.length?`<div class="aviso">No se pudo guardar, vuelve a pesarlo:<br>${re.map(r=>esc(r.ajuste?`corrección de un pesaje (${r.error})`:`${r.fecha.slice(8)}/${r.fecha.slice(5,7)} ${r.hora}, ${TITULO[r.tipo]}, ${miles(r.neto)} ${r.unidad} (${r.error})`)).join("<br>")}<br><button class="aj" style="max-width:none" data-visto>Entendido</button></div>`:"";
+  const avh=S.reloj?'<div class="aviso" role="alert"><b>La fecha o la hora de este dispositivo no es correcta.</b><br>Corrígela en los ajustes del móvil antes de pesar, o los pesajes irán a otro día.</div>':"";
   $("bResumen").classList.toggle("on",S.tab==="resumen");$("bResumen").setAttribute("aria-pressed",S.tab==="resumen");
-  $("vista").innerHTML=av+avr+(S.tab==="resumen"?vResumen():S.tab==="produccion"||S.tab==="merma"?vDia(S.tab):vPesar(S.tab));pintarRed()}
+  $("vista").innerHTML=av+avh+avr+(S.tab==="resumen"?vResumen():S.tab==="produccion"||S.tab==="merma"?vDia(S.tab):vPesar(S.tab));pintarRed()}
 /* Cómo cerró ayer, para empezar el día viendo el % */
 function vAyer(){const a=S.datos&&S.datos.fecha===S.fecha&&S.fecha===jornada()&&S.datos.ayer;if(!a||!a.filas.length)return"";
   const con=a.filas.filter(x=>x.dif!=null),faltan=a.filas.filter(x=>/pendiente/.test(x.estado)).length,sinV=a.filas.some(x=>x.estado==="Sin ventas de Ágora");
@@ -333,7 +335,7 @@ function vPesar(tipo){
     if(!s&&alguno&&!mesa(p.id)){s="Sin peso de recipiente cargado";o=" ojo"}
     return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b>${s?`<small class="${o}">${s}</small>`:""}</span>${l.length?`<span class="val">${g(suma(l))}</span>`:""}<span class="pesar">${l.length?"Sumar":"Pesar"}</span></button>${detalle(l)}`}).join("")+"</div>"+(tipo==="cierre"&&hechos?'<button class="btn" data-tab="resumen" style="margin-top:14px">Terminar cierre y ver resumen</button>':"")}
 /* Pesajes ya guardados de un producto. Se pueden corregir y queda anotado */
-function detalle(l){return l.length?`<ul class="det2">`+[...l].sort((a,b)=>a.hora.localeCompare(b.hora)).map(r=>`<li><span class="n"><b>${r.unidad==="g"?g(r.neto):r.neto+" ud"}</b><small>${r.unidad==="g"&&r.tara?`${miles(r.bruto)} − ${miles(r.tara)} ${r.recipiente&&r.recipiente!=="Otro recipiente"?esc(r.recipiente.toLowerCase()):"recipiente"}`:r.unidad==="g"&&r.bruto&&(r.tipo==="apertura"||r.tipo==="cierre")?"Sin recipiente":""}${r.unidad==="g"&&r.bruto&&(r.tara||r.tipo==="apertura"||r.tipo==="cierre")?"<br>":""}${esc([r.hora,r.persona,r.motivo].filter(Boolean).join(", "))}${r.ajustes?`<br><em>Corregido:</em> ${esc(r.ajustes.split(" | ").pop())}`:""}</small></span><button type="button" class="aj" data-ajustar="${esc(r.id)}" aria-label="Corregir el pesaje de las ${esc(r.hora)}">Corregir</button></li>`).join("")+"</ul>":""}
+function detalle(l){return l.length?`<ul class="det2">`+[...l].sort((a,b)=>a.hora.localeCompare(b.hora)).map(r=>`<li><span class="n"><b>${r.unidad==="g"?g(r.neto):r.neto+" ud"}</b><small>${r.unidad==="g"&&r.tara?`${miles(r.bruto)} − ${miles(r.tara)} ${r.recipiente&&r.recipiente!=="Otro recipiente"?esc(r.recipiente.toLowerCase()):"recipiente"}`:r.unidad==="g"&&r.bruto&&(r.tipo==="apertura"||r.tipo==="cierre")?"Sin recipiente":""}${r.unidad==="g"&&r.bruto&&(r.tara||r.tipo==="apertura"||r.tipo==="cierre")?"<br>":""}${esc([r.hora,r.persona,r.motivo,r.nota].filter(Boolean).join(", "))}${r.ajustes?`<br><em>Corregido:</em> ${esc(r.ajustes.split(" | ").pop())}`:""}</small></span><button type="button" class="aj" data-ajustar="${esc(r.id)}" aria-label="Corregir el pesaje de las ${esc(r.hora)}">Corregir</button></li>`).join("")+"</ul>":""}
 function vDia(tipo){
   const pr=tipo==="produccion",ps=PROD.filter(p=>pr||p.unidad==="g");
   return`<p class="intro">${pr?"Cada vez que cortes o abras producto, anota aquí su peso ya limpio y sin recipiente.":"Lo que se tira ya cortado o abierto, pesado sin recipiente. Los restos de limpiar el pescado no van aquí: anota el peso antes de limpiar en Producción."}</p>
@@ -412,7 +414,7 @@ function pintarAjuste(){const nu=v=>typeof v==="number"?v:0,b=nu(leerPeso($("jBr
   const m=mesa(A.r.producto);$("jRec").innerHTML=m?`<button type="button" class="chip ${A.rec?"on":""}" aria-pressed="${!!A.rec}">Mesa fría <small>${miles(m.peso)} g</small></button>`:""}
 $("jTara").oninput=()=>{A.rec="";$("jError").textContent="";pintarAjuste()};
 $("jBruto").oninput=$("jAntes").oninput=()=>{$("jError").textContent="";pintarAjuste()};
-$("fAjuste").onsubmit=e=>{e.preventDefault();const r=A.r,er=x=>{$("jError").textContent=x},b=leerPeso($("jBruto").value,"g"),t=A.conTara?leerPeso($("jTara").value,"g")??0:0,an=r.antes?leerPeso($("jAntes").value,"g"):null;
+$("fAjuste").onsubmit=e=>{e.preventDefault();if(!$("dAjuste").open)return;const r=A.r,er=x=>{$("jError").textContent=x},b=leerPeso($("jBruto").value,"g"),t=A.conTara?leerPeso($("jTara").value,"g")??0:0,an=r.antes?leerPeso($("jAntes").value,"g"):null;
   if(typeof b!=="number")return er(b||(A.uds?"Escribe las unidades.":"Escribe el peso."));
   if(typeof t!=="number")return er("Peso del recipiente: "+t);
   if(t>b)return er("El recipiente no puede pesar más que el total.");
@@ -471,9 +473,9 @@ document.addEventListener("click",e=>{
   else if(b.parentElement.id==="pMotivo"){W.motivo=d.v;pintarPeso()}});
 ["pBruto","pTara"].forEach(i=>$(i).oninput=()=>{$("pError").textContent="";pintarPeso()});
 function trasGuardar(){const fin=W.tipo==="cierre"&&!W.estaba&&cierreCompleto();$("dPeso").close();if(fin)irA("resumen")}
-$("fPeso").onsubmit=e=>{e.preventDefault();if(guardarPeso())trasGuardar()};
+$("fPeso").onsubmit=e=>{e.preventDefault();if(!$("dPeso").open)return;if(guardarPeso())trasGuardar()};
 $("pOtro").onclick=()=>{if(guardarPeso()){limpiar();$("pBruto").focus()}};
-$("pCero").onclick=()=>{if(guardarPeso(true))trasGuardar()};
+$("pCero").onclick=()=>{if($("dPeso").open&&guardarPeso(true))trasGuardar()};
 $("bAntes").onclick=()=>ir(-1);$("bDespues").onclick=()=>ir(1);
 function ir(n){const f=mas(S.fecha,n);if(f>jornada())return;S.fecha=f;S.semana=null;S.datos=lee("dia."+f,null);pintar();cargar();if(S.tab==="resumen")cargarSemana()}
 $("bAyuda").onclick=()=>{const u=enlaceHoja();$("yHoja").hidden=!u;if(u)$("yHoja").querySelector("a").href=u;$("dAyuda").showModal();$("dAyuda").scrollTop=0};
