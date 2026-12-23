@@ -40,7 +40,14 @@ main{padding-bottom:110px}
 .item small.ojo{color:var(--ojo)}
 .item.rec{gap:8px;padding:10px;flex-wrap:wrap}.item.rec input{min-height:48px;padding:0 10px}.item.rec .nom{flex:1 0 100%;font-weight:600}.item.rec .num{width:110px;text-align:right;font-size:18px}.item.rec .aj{margin-left:auto}
 .tare{background:#B3261E;color:#fff;border-radius:var(--r);padding:10px 14px;margin:8px 0;text-align:center;font-size:15px;line-height:1.35}.tare b{display:block;font-size:21px;letter-spacing:.02em}
-.chips.env{display:grid;grid-template-columns:1fr 1fr}.chips.env small{display:block;margin:0}
+.gastro{--ce:31,95,168}.tupper{--ce:184,82,14}
+.cols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px 10px;align-items:start}.cols>div{display:grid;gap:8px}
+.cols .cab{font-size:14px;font-weight:700;text-align:center;border-radius:8px;padding:4px;background:rgb(var(--ce));color:#fff}
+.cols .chip,.otros .chip{width:100%;padding:6px 12px}.cols .chip small,.otros .chip small{display:block;margin:0;color:inherit;opacity:.85}
+.cols [class] .chip{border-color:rgba(var(--ce),.55);background:linear-gradient(100deg,rgba(var(--ce),calc(var(--n)*.45)),rgba(var(--ce),var(--n)))}
+.cols [class] .chip.on{background:rgb(var(--ce));border-color:var(--tinta);color:#fff}.cols .chip.on::before,.otros .chip.on::before{content:"✓ "}
+.otros{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:8px}
+.item.rec.gastro,.item.rec.tupper{border-left:6px solid rgb(var(--ce))}
 .pesos{list-style:none;margin:0 0 14px;padding:0}.pesos li{display:flex;align-items:center;gap:10px;border-bottom:1px dashed var(--linea);padding:4px 0}.pesos span{flex:1;min-width:0}.pesos b{font-variant-numeric:tabular-nums}.pesos small{display:block;color:var(--suave);font-size:14px}
 .det2{list-style:none;margin:0;padding:0 14px 10px 38px}
 .det2 li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--linea)}
@@ -134,7 +141,7 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
   <div class="balanza" aria-live="polite"><div class="g" id="pNeto"></div><div class="c" id="pCuenta"></div></div>
   <ul class="pesos" id="pLista" aria-label="Pesos ya sumados"></ul>
   <div class="campo"><label for="pBruto" id="pEtiq"></label><div class="con"><input id="pBruto" class="num" inputmode="decimal" autocomplete="off"><div class="un" id="pUn" role="group" aria-label="Unidad"><button type="button" data-u="g">g</button><button type="button" data-u="kg">kg</button></div></div></div>
-  <div class="campo" id="cRec"><div class="et">Envase</div><div class="chips env" id="pRec"></div></div>
+  <div class="campo" id="cRec"><div class="et">Envase</div><div id="pRec"></div></div>
   <div class="campo" id="cTara"><label for="pTara">Peso del envase vacío (g)</label><input id="pTara" class="num" inputmode="numeric" autocomplete="off"></div>
   <div class="campo" id="cAntes"><label for="pAntes">Peso antes de limpiar, con su envase (opcional)</label><input id="pAntes" class="num" inputmode="decimal" autocomplete="off"><div id="cAntesEnv" style="margin-top:8px"><label for="pAntesEnv">Envase de ese peso</label><select id="pAntesEnv"></select><p class="det" id="pAntesNeto" style="margin:6px 0 0"></p></div></div>
   <div class="campo" id="cMotivo"><div class="et">Motivo</div><div class="chips" id="pMotivo"></div></div>
@@ -203,7 +210,7 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
   <div class="balanza" aria-live="polite"><div class="g" id="jNeto"></div><div class="c" id="jCuenta"></div></div>
   <div class="campo"><label for="jBruto" id="jEtiq"></label><input id="jBruto" class="num" inputmode="numeric" autocomplete="off"></div>
   <div id="jcTara"><div class="campo"><label for="jTara">Peso del envase vacío (g)</label><input id="jTara" class="num" inputmode="numeric" autocomplete="off"></div>
-  <div class="campo"><div class="chips env" id="jRec"></div></div></div>
+  <div class="campo"><div id="jRec"></div></div></div>
   <div class="campo" id="jcAntes"><label for="jAntes">Peso antes de limpiar, ya sin envase (g)</label><input id="jAntes" class="num" inputmode="numeric" autocomplete="off"></div>
   <div class="campo"><label for="jMotivo">Motivo (opcional)</label><input id="jMotivo" maxlength="100" autocomplete="off" placeholder="Por ejemplo: número mal escrito"></div>
   <p class="det" style="margin:0 0 10px">El peso anterior, tu nombre y la hora quedan anotados y salen en el reporte semanal.</p>
@@ -385,6 +392,13 @@ const cierreCompleto=()=>PROD.every(p=>p.unidad!=="g"||de("cierre",p.id).length)
 /* ── pesar ── */
 /* W.l = pesos ya sumados de este producto, cada uno con su envase. Se conservan en el móvil hasta guardar. */
 let W=null;
+/* Gastro a un lado y tupper al otro, de menor a mayor peso y con el color cada vez más intenso. El resto, debajo. */
+const familia=e=>(/^(gastro|tupper)/i.exec(e.nombre)||[""])[0].toLowerCase();
+function botonesEnvase(sel,mano){
+  const b=(e,txt,peso,n)=>`<button type="button" class="chip ${sel===e.id?"on":""}" aria-pressed="${sel===e.id}" aria-label="${esc(e.nombre)}, ${peso}" data-v="${esc(e.id)}"${n?` style="--n:${n}"`:""}>${esc(txt)}<small>${peso}</small></button>`,gr=e=>miles(e.peso)+" g";
+  const col=["gastro","tupper"].map(f=>{const l=envases().filter(e=>familia(e)===f).sort((x,y)=>x.peso-y.peso);
+    return l.length?`<div class="${f}"><div class="cab">${f==="gastro"?"Gastro":"Tupper"}</div>${l.map((e,i)=>{const s=e.nombre.slice(6).trim();return b(e,s?s[0].toUpperCase()+s.slice(1):e.nombre,gr(e),(.14+.4*(l.length>1?i/(l.length-1):.5)).toFixed(2))}).join("")}</div>`:""}).join("");
+  return`<div class="cols">${col}</div><div class="otros">${envases().filter(e=>!familia(e)).map(e=>b(e,e.nombre,gr(e))).join("")}${mano?b({id:"mano",nombre:"Otro peso"},"Otro peso","Escribirlo"):""}${b({id:"no",nombre:"Sin envase"},"Sin envase","0 g")}</div>`}
 function abrirPeso(id,tipo){
   if(cambioDia())return;
   const p=PROD.find(x=>x.id===id);if(!p)return;const uds=p.unidad==="ud",k=[S.fecha,tipo,id].join("|");
@@ -409,7 +423,7 @@ function pintarPeso(){
   document.querySelectorAll("#pUn button").forEach(x=>{x.classList.toggle("on",x.dataset.u===W.u);x.setAttribute("aria-pressed",x.dataset.u===W.u)});
   $("cTara").hidden=uds||W.rec!=="mano";$("cAntesEnv").hidden=!$("pAntes").value.trim();const an=antes();$("pAntesNeto").textContent=typeof an==="number"?`Antes de limpiar, sin envase: ${g(an)}`:"";
   const ch=(k,v,txt)=>`<button type="button" class="chip ${k===v?"on":""}" aria-pressed="${k===v}" data-v="${esc(k)}">${txt}</button>`;
-  $("pRec").innerHTML=envases().map(e=>ch(e.id,W.rec,`${esc(e.nombre)}<small>${miles(e.peso)} g</small>`)).join("")+ch("mano",W.rec,"Otro peso<small>Escribirlo</small>")+ch("no",W.rec,"Sin envase<small>0 g</small>");
+  $("pRec").innerHTML=botonesEnvase(W.rec,true);
   $("pMotivo").innerHTML=MOTIVOS.map(m=>ch(m,W.motivo,m)).join("");
   $("pGuardar").textContent=W.l.length?`Guardar ${nl===1?"1 peso":nl+" pesos"}`:"Guardar";$("pCero").hidden=W.uds||!!W.l.length||!(W.tipo==="apertura"||W.tipo==="cierre")}
 /* Números que conviene mirar dos veces: unidad equivocada, muy distinto de lo habitual o ya anotado por otra persona */
@@ -451,7 +465,7 @@ function abrirAjuste(id){const r=regs().find(x=>x.id===id),p=r&&PROD.find(x=>x.i
   $("jEtiq").textContent=uds?"Unidades":"Peso en la balanza, con envase (g)";$("jcTara").hidden=!A.conTara;$("jcAntes").hidden=!r.antes;
   $("jBruto").value=r.bruto;$("jTara").value=r.tara||"";$("jAntes").value=r.antes||"";$("jMotivo").value="";$("jError").textContent="";pintarAjuste();$("dAjuste").showModal();$("dAjuste").scrollTop=0;$("jBruto").select()}
 function pintarAjuste(){const nu=v=>typeof v==="number"?v:0,b=nu(leerPeso($("jBruto").value,"g")),t=A.conTara?nu(leerPeso($("jTara").value,"g")):0,n=b-t,u=A.uds?"ud":"g";$("jNeto").innerHTML=(n<0?"−":"")+miles(n)+`<i>${u}</i>`;$("jCuenta").textContent=`Antes: ${miles(A.r.neto)} ${u}`+(t?`. ${miles(b)} en balanza − ${miles(t)} envase`:"");
-  $("jRec").innerHTML=A.conTara?[...envases(),{id:"no",nombre:"Sin envase",peso:0}].map(e=>`<button type="button" class="chip ${A.rec===e.id?"on":""}" aria-pressed="${A.rec===e.id}" data-v="${esc(e.id)}">${esc(e.nombre)}<small>${miles(e.peso)} g</small></button>`).join(""):""}
+  $("jRec").innerHTML=A.conTara?botonesEnvase(A.rec):""}
 $("jTara").oninput=()=>{A.rec="";$("jError").textContent="";pintarAjuste()};
 $("jBruto").oninput=$("jAntes").oninput=()=>{$("jError").textContent="";pintarAjuste()};
 $("fAjuste").onsubmit=e=>{e.preventDefault();if(!$("dAjuste").open)return;const r=A.r,er=x=>{$("jError").textContent=x},b=leerPeso($("jBruto").value,"g"),t=A.conTara?leerPeso($("jTara").value,"g")??0:0,an=r.antes?leerPeso($("jAntes").value,"g"):null;
@@ -470,7 +484,7 @@ $("jAnular").onclick=()=>{const r=A.r;if(!$("dAjuste").open||!confirm(`¿Anular 
   ajustar({k:uid(),anula:true,fecha:r.fecha,ajuste:r.id,motivo:$("jMotivo").value.trim(),persona:lee("nombre","")});$("dAjuste").close();tostar("Pesaje anulado")};
 
 /* ── recipientes y ajustes ── */
-const filaEnv=e=>`<div class="item rec" data-env="${esc(e.id)}"><input class="nom" maxlength="30" autocomplete="off" aria-label="Nombre del envase" placeholder="Nombre" value="${esc(e.nombre)}"><input class="num" inputmode="numeric" autocomplete="off" aria-label="Peso en gramos" placeholder="0" value="${e.peso||""}"><span>g</span><button type="button" class="aj" data-sacarenv aria-label="Quitar ${esc(e.nombre||"envase")}">Quitar</button></div>`;
+const filaEnv=e=>`<div class="item rec ${familia(e)}" data-env="${esc(e.id)}"><input class="nom" maxlength="30" autocomplete="off" aria-label="Nombre del envase" placeholder="Nombre" value="${esc(e.nombre)}"><input class="num" inputmode="numeric" autocomplete="off" aria-label="Peso en gramos" placeholder="0" value="${e.peso||""}"><span>g</span><button type="button" class="aj" data-sacarenv aria-label="Quitar ${esc(e.nombre||"envase")}">Quitar</button></div>`;
 function pintarRec(){$("rError").textContent="";$("aLista").innerHTML=envases().map(filaEnv).join("");pintarProd();$("aConex").hidden=!!SERVIDOR;$("uUrl").value=lee("url","")}
 $("rMas").onclick=()=>{$("rError").textContent="";$("aLista").insertAdjacentHTML("beforeend",filaEnv({id:"env-"+uid(),nombre:"",peso:""}));$("aLista").lastElementChild.querySelector("input").focus()};
 function pintarProd(){const l=S.catalogo;$("fProd").hidden=!l;
@@ -514,9 +528,9 @@ document.addEventListener("click",e=>{
   else if(d.pesar)abrirPeso(d.pesar,d.tipo);
   else if("ventas"in d)cargar("ventas").then(cargarSemana);
   else if(d.ajustar)abrirAjuste(d.ajustar);
-  else if(b.parentElement.id==="jRec"){A.rec=d.v;$("jTara").value=d.v==="no"?"0":envase(d.v).peso;$("jError").textContent="";pintarAjuste()}
+  else if(b.closest("#jRec")){A.rec=d.v;$("jTara").value=d.v==="no"?"0":envase(d.v).peso;$("jError").textContent="";pintarAjuste()}
   else if(b.parentElement.id==="pUn"){W.u=d.u;pintarPeso()}
-  else if(b.parentElement.id==="pRec"){W.rec=d.v;$("pError").textContent="";pintarPeso();if(d.v==="mano")$("pTara").focus()}
+  else if(b.closest("#pRec")){W.rec=d.v;$("pError").textContent="";pintarPeso();if(d.v==="mano")$("pTara").focus()}
   else if(b.parentElement.id==="pMotivo"){W.motivo=d.v;pintarPeso()}});
 ["pBruto","pTara","pAntes","pAntesEnv"].forEach(i=>$(i).oninput=()=>{$("pError").textContent="";pintarPeso()});
 function trasGuardar(){const fin=W.tipo==="cierre"&&!W.estaba&&cierreCompleto();$("dPeso").close();if(fin)irA("resumen")}
