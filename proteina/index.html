@@ -38,7 +38,10 @@ main{padding-bottom:110px}
 .item .n{flex:1;min-width:0}.item b{font-weight:600;display:block}
 .item small{color:var(--suave);font-size:14px;display:block}
 .item small.ojo{color:var(--ojo)}
-.item.rec label{margin:0;color:var(--tinta);font-size:16px}.item.rec .aj{max-width:none;text-align:left;min-height:32px}.item.rec input{width:112px;min-height:48px;text-align:right}
+.item.rec{gap:8px;padding:10px;flex-wrap:wrap}.item.rec input{min-height:48px;padding:0 10px}.item.rec .nom{flex:1 0 100%;font-weight:600}.item.rec .num{width:110px;text-align:right;font-size:18px}.item.rec .aj{margin-left:auto}
+.tare{background:#B3261E;color:#fff;border-radius:var(--r);padding:10px 14px;margin:8px 0;text-align:center;font-size:15px;line-height:1.35}.tare b{display:block;font-size:21px;letter-spacing:.02em}
+.chips.env{display:grid;grid-template-columns:1fr 1fr}.chips.env small{display:block;margin:0}
+.pesos{list-style:none;margin:0 0 14px;padding:0}.pesos li{display:flex;align-items:center;gap:10px;border-bottom:1px dashed var(--linea);padding:4px 0}.pesos span{flex:1;min-width:0}.pesos b{font-variant-numeric:tabular-nums}.pesos small{display:block;color:var(--suave);font-size:14px}
 .det2{list-style:none;margin:0;padding:0 14px 10px 38px}
 .det2 li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--linea)}
 .det2 .n{flex:1;min-width:0}.det2 b{font-variant-numeric:tabular-nums;font-weight:600}.det2 small{display:block;font-size:14px;color:var(--suave);font-variant-numeric:tabular-nums}
@@ -127,22 +130,24 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 
 <dialog id="dPeso" aria-labelledby="pTitulo"><form class="hoja" id="fPeso" novalidate>
   <div class="fila"><h2 id="pTitulo"></h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="tare" id="pTare" role="note"><b>⚠ NO HACER TARE</b>Pesa con el envase puesto. La app lo resta sola.</div>
   <div class="balanza" aria-live="polite"><div class="g" id="pNeto"></div><div class="c" id="pCuenta"></div></div>
+  <ul class="pesos" id="pLista" aria-label="Pesos ya sumados"></ul>
   <div class="campo"><label for="pBruto" id="pEtiq"></label><div class="con"><input id="pBruto" class="num" inputmode="decimal" autocomplete="off"><div class="un" id="pUn" role="group" aria-label="Unidad"><button type="button" data-u="g">g</button><button type="button" data-u="kg">kg</button></div></div></div>
-  <div class="campo" id="cRec"><div class="et">Recipiente</div><div class="chips" id="pRec"></div><div class="aviso" id="pAviso" role="alert"><b id="pAvisoT"></b><br>Si lo pesas con recipiente, ese peso se contaría como producto. Carga el peso del recipiente vacío o elige «Otro peso».<br><button type="button" class="aj" style="max-width:none;color:inherit" id="pCargar">Cargar peso</button></div></div>
-  <div class="campo" id="cTara"><label for="pTara">Peso del recipiente vacío (g)</label><input id="pTara" class="num" inputmode="numeric" autocomplete="off"></div>
-  <div class="campo" id="cAntes"><label for="pAntes">Peso antes de limpiar, en g (opcional)</label><input id="pAntes" class="num" inputmode="numeric" autocomplete="off"></div>
+  <div class="campo" id="cRec"><div class="et">Envase</div><div class="chips env" id="pRec"></div></div>
+  <div class="campo" id="cTara"><label for="pTara">Peso del envase vacío (g)</label><input id="pTara" class="num" inputmode="numeric" autocomplete="off"></div>
+  <div class="campo" id="cAntes"><label for="pAntes">Peso antes de limpiar, con su envase (opcional)</label><input id="pAntes" class="num" inputmode="decimal" autocomplete="off"><div id="cAntesEnv" style="margin-top:8px"><label for="pAntesEnv">Envase de ese peso</label><select id="pAntesEnv"></select><p class="det" id="pAntesNeto" style="margin:6px 0 0"></p></div></div>
   <div class="campo" id="cMotivo"><div class="et">Motivo</div><div class="chips" id="pMotivo"></div></div>
   <div class="campo" id="cNota"><label for="pNota">Nota (opcional)</label><input id="pNota" maxlength="200" autocomplete="off"></div>
   <p class="error" id="pError" role="alert"></p>
-  <button class="btn" id="pGuardar">Guardar</button>
-  <div class="dos" id="pMas" style="margin-top:10px"><button type="button" class="btn sec" id="pOtro">Guardar y pesar otro</button><button type="button" class="btn sec" id="pCero">No queda (0 g)</button></div>
+  <button type="button" class="btn sec" id="pOtro">+ Sumar otro peso</button>
+  <button class="btn" id="pGuardar" style="margin-top:10px">Guardar</button><button type="button" class="btn txt" id="pCero" style="margin-top:6px">No queda (0 g)</button>
 </form></dialog>
 
 <dialog id="dAjustes" aria-labelledby="aTitulo"><div class="hoja">
-  <div class="fila"><h2 id="aTitulo">Recipientes de mesa fría</h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <p class="intro" style="margin-top:0">Peso del recipiente vacío de cada producto. Se descuenta solo en apertura y cierre, no en producción ni merma. Si cambias un peso, vale para los pesajes nuevos; los anteriores conservan el que tenían.</p>
-  <form id="fRec" novalidate><div class="lista" id="aLista"></div><p class="error" id="rError" role="alert" style="margin-top:10px"></p><button class="btn" id="rGuardar">Guardar pesos</button></form>
+  <div class="fila"><h2 id="aTitulo">Envases</h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="intro" style="margin-top:0">Peso de cada envase vacío. Se resta en apertura, producción, merma y cierre. Los cambios valen para todos los móviles y para los pesajes nuevos; los anteriores conservan el que tenían.</p>
+  <form id="fRec" novalidate><div class="lista" id="aLista"></div><button type="button" class="aj" style="max-width:none;margin:6px 0" id="rMas">+ Agregar envase</button><p class="error" id="rError" role="alert" style="margin-top:4px"></p><button class="btn" id="rGuardar">Guardar envases</button></form>
   <h2 style="margin-top:26px">Proteínas y productos</h2><p class="intro" style="margin-top:0">Lo que quites deja de figurar desde hoy en todos los dispositivos. Los días anteriores se conservan.</p>
   <div class="lista" id="aProd"></div><p class="error" id="oError" role="alert" style="margin-top:10px"></p>
   <form id="fProd" novalidate><div class="campo"><label for="oNombre">Agregar otro</label><input id="oNombre" maxlength="30" autocomplete="off" placeholder="Nombre, por ejemplo Tofu"></div>
@@ -158,8 +163,9 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 <dialog id="dAyuda" aria-labelledby="yTitulo"><div class="hoja ayuda">
   <div class="fila"><h2 id="yTitulo">Cómo funciona</h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <details open><summary>Qué hacer cada día</summary><ol>
+    <li><b>No hagas tare.</b> Pesa siempre con el envase puesto y elige cuál es: la app lo resta sola.</li>
     <li><b>Apertura:</b> pesa lo que ya está cortado o abierto, antes de cortar producto nuevo. Es el pesaje que no puede faltar.</li>
-    <li><b>Producción:</b> cada vez que cortes o abras producto, anota su peso limpio.</li>
+    <li><b>Producción:</b> cada vez que cortes o abras producto, anota el peso del producto ya limpio.</li>
     <li><b>Merma:</b> anota lo que se tira y el motivo.</li>
     <li><b>Cierre:</b> pesa lo que queda después del último pedido.</li></ol></details>
   <details><summary>¿Y si no se pesa el cierre?</summary>
@@ -185,16 +191,20 @@ input.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
     <p>Pulsa «Corregir» junto al pesaje. El peso anterior, el nuevo, quién lo cambió y cuándo quedan anotados en la hoja y salen en el reporte semanal.</p>
     <p>Para descartarlo entero, pulsa «Corregir» y después «Anular este pesaje». Deja de contar y también queda anotado. Si te equivocas, se recupera borrando el nombre en la columna «Anulado por» de la pestaña Registros.</p>
     <p>La app pregunta antes de guardar si el peso es muy distinto de lo habitual o si otra persona acaba de anotar casi lo mismo.</p></details>
-  <details><summary>Recipientes y productos</summary>
-    <p>En Configuración se guarda el peso vacío de cada recipiente, que se descuenta en apertura y cierre. Si cambias un peso, vale para los pesajes nuevos; los anteriores conservan el que tenían. Si un producto se pesa siempre sin recipiente, pulsa «No lleva recipiente». También se agregan o quitan productos, y se comparte el enlace de la app. Lo que quites deja de figurar desde ese día y conserva su historial.</p></details>
+  <details><summary>Envases y varios pesos</summary>
+    <p>Si una proteína está repartida en varios envases, pesa el primero, elige su envase y pulsa «Sumar otro peso». Repite con cada uno y pulsa «Guardar» al final. Cada peso puede llevar un envase distinto.</p>
+    <p>Si sales sin guardar, los pesos sumados quedan en ese móvil y el producto lo avisa hasta que lo termines.</p>
+    <p>Si el envase no está en la lista, usa «Otro peso» y escribe cuánto pesa vacío. Si no lleva, «Sin envase».</p></details>
+  <details><summary>Configuración</summary>
+    <p>Ahí se cambian los envases y sus pesos, se agregan o quitan productos y se comparte el enlace de la app. Un envase cambiado vale para los pesajes nuevos. Un producto quitado deja de figurar desde ese día y conserva su historial.</p></details>
 </div></dialog>
 <dialog id="dAjuste" aria-labelledby="jTitulo"><form class="hoja" id="fAjuste" novalidate>
   <div class="fila"><h2 id="jTitulo"></h2><button type="button" class="ico" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="balanza" aria-live="polite"><div class="g" id="jNeto"></div><div class="c" id="jCuenta"></div></div>
   <div class="campo"><label for="jBruto" id="jEtiq"></label><input id="jBruto" class="num" inputmode="numeric" autocomplete="off"></div>
-  <div id="jcTara"><div class="campo"><label for="jTara">Peso del recipiente vacío (g)</label><input id="jTara" class="num" inputmode="numeric" autocomplete="off"></div>
-  <div class="campo"><div class="chips" id="jRec"></div></div></div>
-  <div class="campo" id="jcAntes"><label for="jAntes">Peso antes de limpiar (g)</label><input id="jAntes" class="num" inputmode="numeric" autocomplete="off"></div>
+  <div id="jcTara"><div class="campo"><label for="jTara">Peso del envase vacío (g)</label><input id="jTara" class="num" inputmode="numeric" autocomplete="off"></div>
+  <div class="campo"><div class="chips env" id="jRec"></div></div></div>
+  <div class="campo" id="jcAntes"><label for="jAntes">Peso antes de limpiar, ya sin envase (g)</label><input id="jAntes" class="num" inputmode="numeric" autocomplete="off"></div>
   <div class="campo"><label for="jMotivo">Motivo (opcional)</label><input id="jMotivo" maxlength="100" autocomplete="off" placeholder="Por ejemplo: número mal escrito"></div>
   <p class="det" style="margin:0 0 10px">El peso anterior, tu nombre y la hora quedan anotados y salen en el reporte semanal.</p>
   <p class="error" id="jError" role="alert"></p><button class="btn">Guardar corrección</button><button type="button" class="btn txt" id="jAnular" style="color:var(--mal);margin-top:6px">Anular este pesaje</button>
@@ -216,6 +226,8 @@ let PROD=BASE;
 const COLOR={mango:"#F5B82E",edamame:"#4F9D57",wakame:"#1F6F63"};BASE.forEach(p=>COLOR[p.id]=p.c);
 const PALETA=["#6C7FD8","#B565A7","#3E9CA8","#C96F2E","#7A8B3A","#9A6BD0"];
 const color=id=>COLOR[id]||PALETA[[...id].reduce((a,c)=>a+c.charCodeAt(0),0)%PALETA.length];
+/* Envases de partida. Al cambiarlos en Configuración manda la lista guardada en la hoja Recipientes */
+const ENVASES=[["env-gastro-pequeno","Gastro pequeño",233],["env-gastro-cuadrado","Gastro cuadrado",311],["env-gastro-rectangular","Gastro rectangular",471],["env-tupper-pequeno","Tupper pequeño",168],["env-tupper-cuadrado","Tupper cuadrado",214],["env-tupper-rectangular","Tupper rectangular",374]].map(([id,nombre,peso])=>({id,nombre,peso}));
 const MOTIVOS=["Caducado","Mal estado","Error de pedido","Se cayó","Otro"];
 const TITULO={apertura:"Apertura",produccion:"Producción",merma:"Merma",cierre:"Cierre",resumen:"Resumen"};
 const ICO={apertura:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',produccion:'<path d="M12 5v14M5 12h14"/>',merma:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/>',cierre:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'};
@@ -224,7 +236,7 @@ const ICO={apertura:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 1
 const mem={};
 function lee(k,def){if(k in mem)return mem[k];try{const v=localStorage.getItem("prot."+k);return v==null?def:JSON.parse(v)}catch(e){return def}}
 function pon(k,v){try{localStorage.setItem("prot."+k,JSON.stringify(v));delete mem[k]}catch(e){mem[k]=v}} // mem solo si el dispositivo no deja guardar
-function limpiarDias(){try{const tope=mas(jornada(),-30);Object.keys(localStorage).forEach(k=>{if(k.startsWith("prot.dia.")&&k.slice(9)<tope)localStorage.removeItem(k)})}catch(e){}}
+function limpiarDias(){try{const tope=mas(jornada(),-30);Object.keys(localStorage).forEach(k=>{if(k.startsWith("prot.dia.")&&k.slice(9)<tope)localStorage.removeItem(k)});const b=lee("borrador",{}),v=Object.keys(b).filter(k=>k.slice(0,10)>=mas(jornada(),-2));if(v.length<Object.keys(b).length)pon("borrador",Object.fromEntries(v.map(k=>[k,b[k]])))}catch(e){}}
 const url=()=>SERVIDOR||lee("url","");
 const prueba=()=>!url();
 
@@ -236,7 +248,7 @@ const miles=n=>Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+$)/g,"."
 const g=n=>n==null?"—":(n<0?"−":"")+miles(n)+"\u00a0g";
 const gs=n=>n==null?"—":(n>0?"+":"")+g(n);
 const pct=n=>n==null?"":" ("+(n>0?"+":n<0?"−":"")+String(Math.abs(n)).replace(".",",")+"\u00a0%)";
-const mesa=id=>S.rec.find(r=>r.id===id)||null; // recipiente de mesa fría de cada producto
+const guardados=()=>S.rec.filter(r=>/^env-/.test(r.id)),envases=()=>{const l=guardados();return l.length?l:ENVASES},envase=id=>envases().find(e=>e.id===id)||null;
 const uid=()=>Date.now().toString(36)+"-"+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,"0")).join("");
 function madrid(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return{f:`${p.year}-${p.month}-${p.day}`,h:+p.hour,hm:`${p.hour}:${p.minute}`}}
 function mas(f,n){const p=f.split("-");return new Date(Date.UTC(+p[0],p[1]-1,+p[2]+n)).toISOString().slice(0,10)}
@@ -330,21 +342,21 @@ function vAyer(){const a=S.datos&&S.datos.fecha===S.fecha&&S.fecha===jornada()&&
   const con=a.filas.filter(x=>x.dif!=null),faltan=a.filas.filter(x=>/pendiente/.test(x.estado)).length,sinV=a.filas.some(x=>x.estado==="Sin ventas de Ágora");
   const nota=faltan?con.length?"Los que faltan salen al completar sus pesajes.":a.filas.some(x=>x.estado==="Cierre pendiente")?"Ayer no se pesó el cierre. El % sale al pesar la apertura de hoy.":"Ayer faltó pesar la apertura.":sinV?"Todavía no se han leído las ventas de ayer.":con.length?"":"Ayer no hubo pesajes.";
   return`<div class="ayer"><p><b>Ayer, frente a las ventas</b></p>${con.length?`<div class="chips">${con.map(x=>`<span class="sello ${esc(x.estado.split(" ")[0])}">${esc(x.nombre)} ${x.pct!=null?pct(x.pct).slice(2,-1):gs(x.dif)}</span>`).join("")}</div>`:""}${nota?`<p style="color:var(--suave)">${nota}</p>`:""}<button class="aj" style="max-width:none" data-ayer>Ver resumen de ayer</button></div>`}
+const TARE='<div class="tare" role="note"><b>⚠ NO HACER TARE</b>Pesa con el envase puesto. La app lo resta sola.</div>';
+const sinGuardar=(tipo,id)=>{const n=(lee("borrador",{})[[S.fecha,tipo,id].join("|")]||[]).length;return n?(n===1?"1 peso":n+" pesos")+" sin guardar. Entra para terminar":""};
 function vPesar(tipo){
   const ps=PROD.filter(p=>p.unidad==="g"),hechos=ps.filter(p=>de(tipo,p.id).length).length;
   const t=hechos===ps.length?"Todo pesado.":tipo==="apertura"?"Pesa lo que ya está cortado o abierto, en barra y en nevera, antes de empezar a servir.":"Pesa lo que queda cortado o abierto, en barra y en nevera, después del último pedido.";
-  const alguno=ps.some(p=>mesa(p.id)),alerta=!alguno&&ps.some(p=>!p.sinRec)&&S.datos&&!prueba()?'<div class="aviso" role="alert"><b>No hay pesos de recipientes cargados.</b><br>Si pesas con recipiente, su peso se contaría como producto.<br><button class="aj" style="max-width:none;color:inherit" data-cargar>Cargar pesos</button></div>':"";
-  return`${alerta}${tipo==="apertura"?vAyer():""}<p class="intro">${t} <b>${hechos} de ${ps.length}</b></p><div class="lista">`+ps.map(p=>{
-    const l=de(tipo,p.id),x=S.datos&&S.datos.fecha===S.fecha&&S.datos.dia.find(d=>d.id===p.id);let s="",o="";
-    if(tipo==="apertura"&&l.length&&x&&x.noche!=null&&Math.abs(x.noche)>100){s=`${g(Math.abs(x.noche))} ${x.noche<0?"menos":"más"} que el cierre anterior. Vuelve a pesar para confirmar.`;o=" ojo"}
-    if(!s&&alguno&&!p.sinRec&&!mesa(p.id)){s="Sin peso de recipiente cargado";o=" ojo"}
+  return`${TARE}${tipo==="apertura"?vAyer():""}<p class="intro">${t} <b>${hechos} de ${ps.length}</b></p><div class="lista">`+ps.map(p=>{
+    const l=de(tipo,p.id),x=S.datos&&S.datos.fecha===S.fecha&&S.datos.dia.find(d=>d.id===p.id);let s=sinGuardar(tipo,p.id),o=s?" ojo":"";
+    if(!s&&tipo==="apertura"&&l.length&&x&&x.noche!=null&&Math.abs(x.noche)>100){s=`${g(Math.abs(x.noche))} ${x.noche<0?"menos":"más"} que el cierre anterior. Vuelve a pesar para confirmar.`;o=" ojo"}
     return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b>${s?`<small class="${o}">${s}</small>`:""}</span>${l.length?`<span class="val">${g(suma(l))}</span>`:""}<span class="pesar">${l.length?"Sumar":"Pesar"}</span></button>${detalle(l)}`}).join("")+"</div>"+(tipo==="cierre"&&hechos?'<button class="btn" data-tab="resumen" style="margin-top:14px">Terminar cierre y ver resumen</button>':"")}
 /* Pesajes ya guardados de un producto. Se pueden corregir y queda anotado */
-function detalle(l){return l.length?`<ul class="det2">`+[...l].sort((a,b)=>a.hora.localeCompare(b.hora)).map(r=>`<li><span class="n"><b>${r.unidad==="g"?g(r.neto):r.neto+" ud"}</b><small>${r.unidad==="g"&&r.tara?`${miles(r.bruto)} − ${miles(r.tara)} ${r.recipiente&&r.recipiente!=="Otro recipiente"?esc(r.recipiente.toLowerCase()):"recipiente"}`:r.unidad==="g"&&r.bruto&&(r.tipo==="apertura"||r.tipo==="cierre")?"Sin recipiente":""}${r.unidad==="g"&&r.bruto&&(r.tara||r.tipo==="apertura"||r.tipo==="cierre")?"<br>":""}${esc([r.hora,r.persona,r.motivo,r.nota].filter(Boolean).join(", "))}${r.unidad==="g"&&l.some(x=>x!==r&&x.persona!==r.persona&&parecido(x.neto,r.neto)&&cerca(x.hora,r.hora))?"<br><em>Posible duplicado.</em> Si es el mismo, anula uno":""}${r.ajustes?`<br><em>Corregido:</em> ${esc(r.ajustes.split(" | ").pop())}`:""}</small></span><button type="button" class="aj" data-ajustar="${esc(r.id)}" aria-label="Corregir el pesaje de las ${esc(r.hora)}">Corregir</button></li>`).join("")+"</ul>":""}
+function detalle(l){return l.length?`<ul class="det2">`+[...l].sort((a,b)=>a.hora.localeCompare(b.hora)).map(r=>`<li><span class="n"><b>${r.unidad==="g"?g(r.neto):r.neto+" ud"}</b><small>${r.unidad==="g"&&r.tara?`${miles(r.bruto)} − ${miles(r.tara)} ${r.recipiente&&!/^Otro /.test(r.recipiente)?esc(r.recipiente.toLowerCase()):"envase"}<br>`:r.unidad==="g"&&r.bruto?"Sin envase<br>":""}${esc([r.hora,r.persona,r.motivo,r.nota].filter(Boolean).join(", "))}${r.unidad==="g"&&l.some(x=>x!==r&&x.persona!==r.persona&&parecido(x.neto,r.neto)&&cerca(x.hora,r.hora))?"<br><em>Posible duplicado.</em> Si es el mismo, anula uno":""}${r.ajustes?`<br><em>Corregido:</em> ${esc(r.ajustes.split(" | ").pop())}`:""}</small></span><button type="button" class="aj" data-ajustar="${esc(r.id)}" aria-label="Corregir el pesaje de las ${esc(r.hora)}">Corregir</button></li>`).join("")+"</ul>":""}
 function vDia(tipo){
   const pr=tipo==="produccion",ps=PROD.filter(p=>pr||p.unidad==="g");
-  return`<p class="intro">${pr?"Cada vez que cortes o abras producto, anota aquí su peso ya limpio y sin recipiente.":"Lo que se tira ya cortado o abierto, pesado sin recipiente. Los restos de limpiar el pescado no van aquí: anota el peso antes de limpiar en Producción."}</p>
-  <div class="lista">${ps.map(p=>{const t=de(tipo,p.id);return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b></span>${t.length?`<span class="val">${p.unidad==="g"?g(suma(t)):suma(t)+" ud"}</span>`:""}<span class="pesar">Anotar</span></button>${detalle(t)}`}).join("")}</div>`}
+  return`${TARE}<p class="intro">${pr?"Cada vez que cortes o abras producto, pesa aquí el producto ya limpio.":"Lo que se tira ya cortado o abierto. Los restos de limpiar el pescado no van aquí: anota el peso antes de limpiar en Producción."}</p>
+  <div class="lista">${ps.map(p=>{const t=de(tipo,p.id),s=sinGuardar(tipo,p.id);return`<button class="item" data-pesar="${p.id}" data-tipo="${tipo}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b>${s?`<small class="ojo">${s}</small>`:""}</span>${t.length?`<span class="val">${p.unidad==="g"?g(suma(t)):suma(t)+" ud"}</span>`:""}<span class="pesar">Anotar</span></button>${detalle(t)}`}).join("")}</div>`}
 function sello(e){return`<span class="sello ${esc(e.split(" ")[0])}">${esc(e)}</span>`}
 function fichaDia(p){
   const a=de("apertura",p.id),c=de("cierre",p.id),y=!prueba()&&S.datos&&S.datos.fecha===S.fecha?S.datos.dia.find(d=>d.id===p.id):null,x=y&&!S.datos.viejo&&!cola().some(q=>q.fecha===S.fecha)?y:null; // con algo sin recalcular, la cuenta se hace aquí
@@ -371,27 +383,35 @@ function irA(t){S.tab=t;pintar();scrollTo(0,0);if(t==="resumen"){const v=S.fecha
 const cierreCompleto=()=>PROD.every(p=>p.unidad!=="g"||de("cierre",p.id).length);
 
 /* ── pesar ── */
+/* W.l = pesos ya sumados de este producto, cada uno con su envase. Se conservan en el móvil hasta guardar. */
 let W=null;
 function abrirPeso(id,tipo){
   if(cambioDia())return;
-  const p=PROD.find(x=>x.id===id);if(!p)return;const uds=p.unidad==="ud",sin=uds||!!p.sinRec||tipo==="produccion"||tipo==="merma";
-  W={p,tipo,fecha:S.fecha,u:lee("u","g"),sin,rec:sin?"no":mesa(id)?"mesa":"",motivo:""};
+  const p=PROD.find(x=>x.id===id);if(!p)return;const uds=p.unidad==="ud",k=[S.fecha,tipo,id].join("|");
+  W={p,tipo,uds,fecha:S.fecha,u:lee("u","g"),rec:"",motivo:"",k,l:uds?[]:lee("borrador",{})[k]||[]};
   $("pTitulo").textContent=`${p.nombre}: ${tipo==="produccion"?"producción":tipo}`;
-  $("pEtiq").textContent=uds?"Unidades abiertas":sin?"Peso sin recipiente":"Peso en la balanza, con recipiente";$("pUn").hidden=uds;$("cRec").hidden=sin;
+  $("pEtiq").textContent=uds?"Unidades abiertas":"Peso en la balanza, con envase";$("pUn").hidden=$("cRec").hidden=$("pTare").hidden=$("pOtro").hidden=uds;
   $("cAntes").hidden=!(tipo==="produccion"&&p.limpieza);$("cMotivo").hidden=tipo!=="merma";$("cNota").hidden=tipo!=="merma"&&tipo!=="produccion";
-  $("pMas").hidden=!(tipo==="apertura"||tipo==="cierre");$("pCero").textContent=tipo==="apertura"?"No hay (0 g)":"No queda (0 g)";
-  W.estaba=tipo==="cierre"&&cierreCompleto();limpiar();if(!$("dPeso").open)$("dPeso").showModal();$("dPeso").scrollTop=0;$("pBruto").focus();if(!S.cargando&&!prueba())cargar("",true)} // trae lo último de los demás antes de guardar
-function limpiar(){["pBruto","pTara","pAntes","pNota"].forEach(i=>$(i).value="");W.motivo="";W.visto="";$("pError").textContent="";pintarPeso()}
-function tara(){if(W.rec==="no")return 0;if(W.rec==="mano")return leerPeso($("pTara").value,"g");return W.rec==="mesa"&&mesa(W.p.id)?mesa(W.p.id).peso:null}
+  $("pAntesEnv").innerHTML='<option value="igual">El mismo envase</option><option value="no">Sin envase</option>'+envases().map(e=>`<option value="${esc(e.id)}">${esc(e.nombre)} (${miles(e.peso)} g)</option>`).join("");
+  $("pCero").textContent=tipo==="apertura"?"No hay (0 g)":"No queda (0 g)";
+  W.estaba=tipo==="cierre"&&cierreCompleto();limpiar();if(!$("dPeso").open)$("dPeso").showModal();$("dPeso").scrollTop=0;$("pBruto").focus({preventScroll:true});if(!S.cargando&&!prueba())cargar("",true)} // trae lo último de los demás antes de guardar
+function limpiar(){["pBruto","pTara","pAntes","pNota"].forEach(i=>$(i).value="");$("pAntesEnv").value="igual";W.rec="";W.visto="";$("pError").textContent="";pintarPeso()}
+function borrador(){const b=lee("borrador",{});if(W.l.length)b[W.k]=W.l;else delete b[W.k];pon("borrador",b)}
+const taraDe=rec=>rec==="no"?0:rec==="mano"?leerPeso($("pTara").value,"g"):envase(rec)?envase(rec).peso:null;
+const tara=()=>W.uds?0:taraDe(W.rec);
+/* Peso antes de limpiar, ya sin su envase */
+function antes(){const v=leerPeso($("pAntes").value,W.u);if(typeof v!=="number")return v;const e=$("pAntesEnv").value,t=e==="igual"?tara():taraDe(e);return typeof t==="number"?v-t:null}
 function pintarPeso(){
-  const uds=W.p.unidad==="ud",b=leerPeso($("pBruto").value,uds?"g":W.u),t=uds?0:tara(),n=typeof b==="number"?b-(typeof t==="number"?t:0):null;
-  $("pNeto").innerHTML=(n==null?"0":(n<0?"−":"")+miles(n))+`<i>${uds?"ud":"g"}</i>`;
-  $("pCuenta").textContent=uds?"":typeof b!=="number"?"":typeof t!=="number"?"Falta elegir el recipiente":t?`${miles(b)} en balanza − ${miles(t)} recipiente`:"Sin recipiente";
+  const uds=W.uds,b=leerPeso($("pBruto").value,uds?"g":W.u),t=tara(),n=typeof b==="number"?b-(typeof t==="number"?t:0):null,tot=W.l.reduce((a,x)=>a+x.b-x.t,0)+(n||0),nl=W.l.length+(n!=null?1:0);
+  $("pNeto").innerHTML=(tot<0?"−":"")+miles(tot)+`<i>${uds?"ud":"g"}</i>`;
+  $("pCuenta").textContent=(uds||typeof b!=="number"?"":typeof t!=="number"?"Falta elegir el envase":t?`${miles(b)} en balanza − ${miles(t)} envase${W.l.length?" = "+g(n):""}`:"Sin envase"+(W.l.length?": "+g(n):""))+(W.l.length?`${n!=null?". ":""}Total de ${nl} ${nl===1?"peso":"pesos"}`:"");
+  $("pLista").hidden=!W.l.length;$("pLista").innerHTML=W.l.map((x,i)=>`<li><span><b>${g(x.b-x.t)}</b><small>${x.t?`${miles(x.b)} − ${miles(x.t)} ${/^Otro /.test(x.rec)?"envase":esc(x.rec.toLowerCase())}`:"Sin envase"}${x.motivo?", "+esc(x.motivo.toLowerCase()):""}</small></span><button type="button" class="aj" data-sacar="${i}" aria-label="Quitar el peso de ${g(x.b-x.t)}">Quitar</button></li>`).join("");
   document.querySelectorAll("#pUn button").forEach(x=>{x.classList.toggle("on",x.dataset.u===W.u);x.setAttribute("aria-pressed",x.dataset.u===W.u)});
-  $("cTara").hidden=uds||W.rec!=="mano";
+  $("cTara").hidden=uds||W.rec!=="mano";$("cAntesEnv").hidden=!$("pAntes").value.trim();const an=antes();$("pAntesNeto").textContent=typeof an==="number"?`Antes de limpiar, sin envase: ${g(an)}`:"";
   const ch=(k,v,txt)=>`<button type="button" class="chip ${k===v?"on":""}" aria-pressed="${k===v}" data-v="${esc(k)}">${txt}</button>`;
-  const m=mesa(W.p.id);$("pRec").innerHTML=(m?ch("mesa",W.rec,`Mesa fría <small>${miles(m.peso)} g</small>`):"")+ch("mano",W.rec,"Otro peso")+ch("no",W.rec,"Sin recipiente");$("pAviso").hidden=W.sin||!!m||W.rec==="mano";$("pAvisoT").textContent=`No hay peso de recipiente cargado para ${W.p.nombre}.`;
-  $("pMotivo").innerHTML=MOTIVOS.map(m=>ch(m,W.motivo,m)).join("");}
+  $("pRec").innerHTML=envases().map(e=>ch(e.id,W.rec,`${esc(e.nombre)}<small>${miles(e.peso)} g</small>`)).join("")+ch("mano",W.rec,"Otro peso<small>Escribirlo</small>")+ch("no",W.rec,"Sin envase<small>0 g</small>");
+  $("pMotivo").innerHTML=MOTIVOS.map(m=>ch(m,W.motivo,m)).join("");
+  $("pGuardar").textContent=W.l.length?`Guardar ${nl===1?"1 peso":nl+" pesos"}`:"Guardar";$("pCero").hidden=W.uds||!!W.l.length||!(W.tipo==="apertura"||W.tipo==="cierre")}
 /* Números que conviene mirar dos veces: unidad equivocada, muy distinto de lo habitual o ya anotado por otra persona */
 const minutos=h=>+h.slice(0,2)*60+ +h.slice(3),parecido=(a,b)=>a>0&&b>0&&Math.abs(a-b)<=Math.max(20,Math.max(a,b)*.05);
 const cerca=(a,b)=>{const d=Math.abs(minutos(a)-minutos(b));return Math.min(d,1440-d)<=10};
@@ -400,42 +420,49 @@ function dudas(tipo,id,n,ahora){if(!(n>0))return"";const h=S.datos&&S.datos.habi
   else if(h&&tipo!=="merma"&&(n>h*3||n<h/5))l.push(`Son ${miles(n)} g y lo habitual son unos ${miles(h)} g.`);
   const r=ahora&&de(tipo,id).find(r=>parecido(r.neto,n)&&cerca(r.hora,madrid().hm));if(r)l.push(`${r.persona} ya anotó ${miles(r.neto)} g a las ${r.hora}. ¿Es el mismo pesaje?`);
   return l.join(" ")}
-function guardarPeso(cero){
-  const uds=W.p.unidad==="ud",er=t=>{$("pError").textContent=t;$("pError").scrollIntoView({block:"nearest"});return false};
-  let b=cero?0:leerPeso($("pBruto").value,uds?"g":W.u),t=cero||uds?0:tara(),an=null;
+/* El peso que hay escrito, ya revisado. Si algo no va, muestra el error y devuelve null */
+function pesoActual(cero){
+  const uds=W.uds,er=t=>{$("pError").textContent=t;$("pError").scrollIntoView({block:"nearest"});return null};
+  let b=cero?0:leerPeso($("pBruto").value,uds?"g":W.u),t=cero?0:tara(),an=null;
   if(typeof b==="string")return er(b);if(b==null)return er(uds?"Escribe cuántas unidades.":"Escribe el peso de la balanza.");
-  if(typeof t==="string")return er("Peso del recipiente: "+t);if(t==null)return er(W.rec==="mano"?"Escribe el peso del recipiente vacío.":"Elige el recipiente, o «Sin recipiente».");
-  if(b-t<0)return er("El recipiente pesa más que el total. Revisa el peso o el recipiente.");
+  if(typeof t==="string")return er("Peso del envase: "+t);if(t==null)return er(W.rec==="mano"?"Escribe el peso del envase vacío.":"Elige el envase, o «Sin envase».");
+  if(b-t<0)return er("El envase pesa más que el total. ¿Se hizo tare en la balanza? Pésalo sin hacer tare.");
   if(!cero&&b-t===0)return er("El resultado es 0.");
   if(cero&&de(W.tipo,W.p.id).length)return er("Ya hay peso anotado para este producto.");
   if(!uds&&b-t>100000)return er(`${miles(b-t)} g es demasiado. Revisa el número.`);
   if(uds&&b>50)return er("Son demasiadas unidades. Revisa el número.");
-  if(!$("cAntes").hidden){an=leerPeso($("pAntes").value,"g");if(typeof an==="string")return er("Peso antes de limpiar: "+an);if(an!=null&&an<b-t)return er("Antes de limpiar tiene que pesar más que ya limpio.")}
+  if(!$("cAntes").hidden){an=antes();if(typeof an==="string")return er("Peso antes de limpiar: "+an);if(an!=null&&an<b-t)return er("Antes de limpiar tiene que pesar más que ya limpio. Revisa el peso y su envase.")}
   if(W.tipo==="merma"&&!W.motivo)return er("Elige el motivo.");
-  if(!cero&&!uds&&W.visto!==b+"|"+t){const q=dudas(W.tipo,W.p.id,b-t,W.fecha===jornada());if(q){W.visto=b+"|"+t;return er(q+" Si es correcto, pulsa Guardar otra vez.")}}
-  agregar({id:uid(),fecha:W.fecha,hora:madrid().hm,persona:lee("nombre",""),tipo:W.tipo,producto:W.p.id,unidad:W.p.unidad,bruto:b,recipiente:cero||uds?"":W.rec==="mesa"?"Mesa fría":W.rec==="mano"?"Otro recipiente":"Sin recipiente",tara:t,neto:b-t,antes:an,motivo:W.motivo,nota:$("pNota").value.trim()});
-  if(!cero&&!uds)pon("u",W.u);
-  tostar(`${W.p.nombre}: ${uds?b+" ud":g(b-t)}`);pintar();return true}
+  if(!cero&&!uds&&W.visto!==b+"|"+t){const q=dudas(W.tipo,W.p.id,b-t,W.fecha===jornada());if(q){W.visto=b+"|"+t;return er(q+" Si es correcto, pulsa otra vez.")}}
+  return{b,t,an,hora:madrid().hm,rec:cero||uds?"":W.rec==="mano"?"Otro envase":W.rec==="no"?"Sin envase":envase(W.rec).nombre,motivo:W.motivo,nota:$("pNota").value.trim()}}
+function sumarPeso(){
+  if(W.l.length&&!$("pBruto").value.trim())return $("pBruto").focus();
+  const x=pesoActual();if(!x)return;W.l.push(x);pon("u",W.u);borrador();limpiar();$("dPeso").scrollTop=0;$("pBruto").focus({preventScroll:true})}
+function guardarPeso(cero){
+  const l=[...W.l];if(!l.length||$("pBruto").value.trim()||$("pAntes").value.trim()){const x=pesoActual(cero);if(!x)return false;l.push(x)}
+  l.forEach(x=>agregar({id:uid(),fecha:W.fecha,hora:x.hora,persona:lee("nombre",""),tipo:W.tipo,producto:W.p.id,unidad:W.p.unidad,bruto:x.b,recipiente:x.rec,tara:x.t,neto:x.b-x.t,antes:x.an,motivo:x.motivo,nota:x.nota}));
+  W.l=[];borrador();if(!cero&&!W.uds)pon("u",W.u);
+  const n=l.reduce((a,x)=>a+x.b-x.t,0);tostar(`${W.p.nombre}: ${W.uds?n+" ud":g(n)}${l.length>1?` en ${l.length} pesos`:""}`);pintar();return true}
 
 /* ── ajustar el recipiente de un pesaje guardado ── */
 let A=null;
 function abrirAjuste(id){const r=regs().find(x=>x.id===id),p=r&&PROD.find(x=>x.id===r.producto);if(!p)return;const uds=r.unidad==="ud";
-  A={r,uds,rec:"",conTara:!uds&&(!!r.tara||!p.sinRec&&(r.tipo==="apertura"||r.tipo==="cierre"))};$("jTitulo").textContent=`${p.nombre}: corregir ${r.tipo==="produccion"?"producción":r.tipo}`;
-  $("jEtiq").textContent=uds?"Unidades":A.conTara?"Peso en la balanza, con recipiente (g)":"Peso (g)";$("jcTara").hidden=!A.conTara;$("jcAntes").hidden=!r.antes;
+  A={r,uds,rec:"",conTara:!uds};$("jTitulo").textContent=`${p.nombre}: corregir ${r.tipo==="produccion"?"producción":r.tipo}`;
+  $("jEtiq").textContent=uds?"Unidades":"Peso en la balanza, con envase (g)";$("jcTara").hidden=!A.conTara;$("jcAntes").hidden=!r.antes;
   $("jBruto").value=r.bruto;$("jTara").value=r.tara||"";$("jAntes").value=r.antes||"";$("jMotivo").value="";$("jError").textContent="";pintarAjuste();$("dAjuste").showModal();$("dAjuste").scrollTop=0;$("jBruto").select()}
-function pintarAjuste(){const nu=v=>typeof v==="number"?v:0,b=nu(leerPeso($("jBruto").value,"g")),t=A.conTara?nu(leerPeso($("jTara").value,"g")):0,n=b-t,u=A.uds?"ud":"g";$("jNeto").innerHTML=(n<0?"−":"")+miles(n)+`<i>${u}</i>`;$("jCuenta").textContent=`Antes: ${miles(A.r.neto)} ${u}`+(t?`. ${miles(b)} en balanza − ${miles(t)} recipiente`:"");
-  const m=mesa(A.r.producto);$("jRec").innerHTML=m?`<button type="button" class="chip ${A.rec?"on":""}" aria-pressed="${!!A.rec}">Mesa fría <small>${miles(m.peso)} g</small></button>`:""}
+function pintarAjuste(){const nu=v=>typeof v==="number"?v:0,b=nu(leerPeso($("jBruto").value,"g")),t=A.conTara?nu(leerPeso($("jTara").value,"g")):0,n=b-t,u=A.uds?"ud":"g";$("jNeto").innerHTML=(n<0?"−":"")+miles(n)+`<i>${u}</i>`;$("jCuenta").textContent=`Antes: ${miles(A.r.neto)} ${u}`+(t?`. ${miles(b)} en balanza − ${miles(t)} envase`:"");
+  $("jRec").innerHTML=A.conTara?[...envases(),{id:"no",nombre:"Sin envase",peso:0}].map(e=>`<button type="button" class="chip ${A.rec===e.id?"on":""}" aria-pressed="${A.rec===e.id}" data-v="${esc(e.id)}">${esc(e.nombre)}<small>${miles(e.peso)} g</small></button>`).join(""):""}
 $("jTara").oninput=()=>{A.rec="";$("jError").textContent="";pintarAjuste()};
 $("jBruto").oninput=$("jAntes").oninput=()=>{$("jError").textContent="";pintarAjuste()};
 $("fAjuste").onsubmit=e=>{e.preventDefault();if(!$("dAjuste").open)return;const r=A.r,er=x=>{$("jError").textContent=x},b=leerPeso($("jBruto").value,"g"),t=A.conTara?leerPeso($("jTara").value,"g")??0:0,an=r.antes?leerPeso($("jAntes").value,"g"):null;
   if(typeof b!=="number")return er(b||(A.uds?"Escribe las unidades.":"Escribe el peso."));
-  if(typeof t!=="number")return er("Peso del recipiente: "+t);
-  if(t>b)return er("El recipiente no puede pesar más que el total.");
+  if(typeof t!=="number")return er("Peso del envase: "+t);
+  if(t>b)return er("El envase no puede pesar más que el total.");
   if(b-t>(A.uds?50:100000))return er("Es demasiado. Revisa el número.");
   if(r.antes&&typeof an!=="number")return er(an||"Escribe el peso antes de limpiar.");
   if(r.antes&&an<b-t)return er("Antes de limpiar tiene que pesar más que ya limpio.");
-  if(b!==r.bruto||t!==(r.tara||0)||r.antes&&an!==r.antes){if(!A.uds&&b-t!==r.neto&&A.visto!==b+"|"+t){const q=dudas(r.tipo,r.producto,b-t);if(q){A.visto=b+"|"+t;return er(q+" Si es correcto, pulsa Guardar otra vez.")}}
-    const rec=t===(r.tara||0)?r.recipiente:A.rec?"Mesa fría":t?"Otro recipiente":"Sin recipiente";
+  if(b!==r.bruto||t!==(r.tara||0)||r.antes&&an!==r.antes){if(!A.uds&&b-t!==r.neto&&A.visto!==b+"|"+t){const q=dudas(r.tipo,r.producto,b-t);if(q){A.visto=b+"|"+t;return er(q+" Si es correcto, pulsa otra vez.")}}
+    const e=envase(A.rec),rec=e?e.nombre:t===(r.tara||0)?r.recipiente:t?"Otro envase":"Sin envase";
     ajustar({k:uid(),corr:true,fecha:r.fecha,ajuste:r.id,bruto:b,tara:t,antes:an,recipiente:rec,motivo:$("jMotivo").value.trim(),persona:lee("nombre","")});tostar("Pesaje corregido")}
   $("dAjuste").close()};
 
@@ -443,7 +470,9 @@ $("jAnular").onclick=()=>{const r=A.r;if(!$("dAjuste").open||!confirm(`¿Anular 
   ajustar({k:uid(),anula:true,fecha:r.fecha,ajuste:r.id,motivo:$("jMotivo").value.trim(),persona:lee("nombre","")});$("dAjuste").close();tostar("Pesaje anulado")};
 
 /* ── recipientes y ajustes ── */
-function pintarRec(){$("rError").textContent="";$("aLista").innerHTML=PROD.filter(p=>p.unidad==="g").map(p=>`<div class="item rec">${punto(p)}<span class="n"><label for="rec-${p.id}"><b>${esc(p.nombre)}</b></label><button type="button" class="aj" data-sinrec="${esc(p.id)}" data-valor="${p.sinRec?"":"1"}">${p.sinRec?"Sí lleva recipiente":"No lleva recipiente"}</button></span>${p.sinRec?'<small>Se pesa sin recipiente</small>':""}<input class="num" id="rec-${p.id}" ${p.sinRec?"hidden":""} inputmode="numeric" autocomplete="off" placeholder="0" value="${mesa(p.id)?mesa(p.id).peso:""}">${p.sinRec?"":"<span>g</span>"}</div>`).join("");pintarProd();$("aConex").hidden=!!SERVIDOR;$("uUrl").value=lee("url","")}
+const filaEnv=e=>`<div class="item rec" data-env="${esc(e.id)}"><input class="nom" maxlength="30" autocomplete="off" aria-label="Nombre del envase" placeholder="Nombre" value="${esc(e.nombre)}"><input class="num" inputmode="numeric" autocomplete="off" aria-label="Peso en gramos" placeholder="0" value="${e.peso||""}"><span>g</span><button type="button" class="aj" data-sacarenv aria-label="Quitar ${esc(e.nombre||"envase")}">Quitar</button></div>`;
+function pintarRec(){$("rError").textContent="";$("aLista").innerHTML=envases().map(filaEnv).join("");pintarProd();$("aConex").hidden=!!SERVIDOR;$("uUrl").value=lee("url","")}
+$("rMas").onclick=()=>{$("rError").textContent="";$("aLista").insertAdjacentHTML("beforeend",filaEnv({id:"env-"+uid(),nombre:"",peso:""}));$("aLista").lastElementChild.querySelector("input").focus()};
 function pintarProd(){const l=S.catalogo;$("fProd").hidden=!l;
   $("aProd").innerHTML=l?[...l].sort((a,b)=>b.activo-a.activo).map(p=>`<div class="item prod ${p.activo?"":"no"}">${punto(p)}<span class="n"><b>${esc(p.nombre)}</b><small>${p.activo?p.unidad==="ud"?"Por unidades":p.venta?"Se compara con las ventas":"Solo consumo":"Fuera del control"}</small></span><button type="button" class="aj" data-${p.activo?"quitar":"activar"}="${esc(p.id)}" aria-label="${p.activo?"Quitar":"Volver a poner"} ${esc(p.nombre)}">${p.activo?"Quitar":"Volver a poner"}</button></div>`).join(""):'<p class="vacio" style="margin:0">Para cambiar la lista hace falta conexión y la última versión del script de Google.</p>'}
 let ocupado=false;
@@ -452,16 +481,16 @@ async function cambiarProd(op,id,mas){
   if(op==="quitar"&&!confirm(`¿Quitar ${p.nombre} del control desde hoy? Lo que ya se haya pesado sigue guardado en la hoja.`))return false;
   ocupado=true;$("oError").textContent="";$("oBoton").disabled=true;
   try{await enviar();const d=await api("producto",{op,id,fecha:jornada(),...mas});turno++;S.cargando=false;const f=S.fecha;recibir(d);if(f!==d.fecha){S.datos=lee("dia."+f,null)}
-    const esc0=Object.fromEntries([...$("aLista").querySelectorAll("input")].map(i=>[i.id,i.value]));pintar();pintarRec();Object.keys(esc0).forEach(k=>{if($(k))$(k).value=esc0[k]}); // no perder pesos a medio escribir
-    tostar(op==="recipiente"?`${p.nombre}: ${mas.sinRec?"se pesa sin recipiente":"se pesa con recipiente"}`:op==="quitar"?`${p.nombre} ya no figura en el control`:"Agregado al control");return true}
+    pintar();pintarProd();
+    tostar(op==="quitar"?`${p.nombre} ya no figura en el control`:"Agregado al control");return true}
   catch(e){$("oError").textContent=e.servidor?e.message:"Hace falta conexión para cambiar los productos.";return false}
   finally{ocupado=false;$("oBoton").disabled=false}}
 $("oUnidad").onchange=()=>{$("oPeso").hidden=$("oUnidad").value==="ud"};
 $("oNombre").oninput=()=>{$("oError").textContent=""};
 $("fProd").onsubmit=async e=>{e.preventDefault();const nombre=$("oNombre").value.trim();if(!nombre)return $("oError").textContent="Escribe el nombre.";
   if(await cambiarProd("agregar",null,{nombre,unidad:$("oUnidad").value,venta:$("oVenta").checked,limpieza:$("oLimp").checked}))$("oNombre").value=""};
-async function guardarRec(l){
-  if(!prueba()){try{l=(await api("recipiente",{cambios:l})).recipientes}catch(e){$("rError").textContent=e.servidor?e.message:"Hace falta conexión para cambiar los recipientes.";return false}}
+async function guardarRec(cambios,todos){
+  let l=todos;if(!prueba()){try{l=(await api("recipiente",{cambios})).recipientes}catch(e){$("rError").textContent=e.servidor?e.message:"Hace falta conexión para cambiar los envases.";return false}}
   S.rec=l;pon("rec",l);$("rError").textContent="";return true}
 
 /* ── entrar y salir ── */
@@ -478,21 +507,22 @@ document.addEventListener("click",e=>{
   if("cerrar"in d)b.closest("dialog").close();
   else if(d.tab)irA(d.tab);
   else if("ayer"in d){ir(-1);irA("resumen")}
-  else if("cargar"in d)abrirAjustes(PROD.find(p=>p.unidad==="g")?.id);
+  else if("sacar"in d){W.l.splice(+d.sacar,1);borrador();pintarPeso()}
+  else if("sacarenv"in d){$("rError").textContent="";b.closest(".item").remove()}
   else if("visto"in d){pon("rechazados",[]);pintar()}
-  else if("sinrec"in d)cambiarProd("recipiente",d.sinrec,{sinRec:!!d.valor});
   else if(d.quitar||d.activar)cambiarProd(d.quitar?"quitar":"activar",d.quitar||d.activar);
   else if(d.pesar)abrirPeso(d.pesar,d.tipo);
   else if("ventas"in d)cargar("ventas").then(cargarSemana);
   else if(d.ajustar)abrirAjuste(d.ajustar);
-  else if(b.parentElement.id==="jRec"){A.rec="mesa";$("jTara").value=mesa(A.r.producto).peso;pintarAjuste()}
+  else if(b.parentElement.id==="jRec"){A.rec=d.v;$("jTara").value=d.v==="no"?"0":envase(d.v).peso;$("jError").textContent="";pintarAjuste()}
   else if(b.parentElement.id==="pUn"){W.u=d.u;pintarPeso()}
-  else if(b.parentElement.id==="pRec"){W.rec=d.v;pintarPeso();if(d.v==="mano")$("pTara").focus()}
+  else if(b.parentElement.id==="pRec"){W.rec=d.v;$("pError").textContent="";pintarPeso();if(d.v==="mano")$("pTara").focus()}
   else if(b.parentElement.id==="pMotivo"){W.motivo=d.v;pintarPeso()}});
-["pBruto","pTara"].forEach(i=>$(i).oninput=()=>{$("pError").textContent="";pintarPeso()});
+["pBruto","pTara","pAntes","pAntesEnv"].forEach(i=>$(i).oninput=()=>{$("pError").textContent="";pintarPeso()});
 function trasGuardar(){const fin=W.tipo==="cierre"&&!W.estaba&&cierreCompleto();$("dPeso").close();if(fin)irA("resumen")}
 $("fPeso").onsubmit=e=>{e.preventDefault();if(!$("dPeso").open)return;if(guardarPeso())trasGuardar()};
-$("pOtro").onclick=()=>{if(guardarPeso()){limpiar();$("pBruto").focus()}};
+$("pOtro").onclick=()=>{if($("dPeso").open)sumarPeso()};
+$("dPeso").addEventListener("close",pintar); // si quedan pesos sin guardar, se ve en la lista
 $("pCero").onclick=()=>{if($("dPeso").open&&guardarPeso(true))trasGuardar()};
 $("bAntes").onclick=()=>ir(-1);$("bDespues").onclick=()=>ir(1);
 function ir(n){const f=mas(S.fecha,n);if(f>jornada())return;S.fecha=f;S.semana=null;S.datos=lee("dia."+f,null);pintar();cargar();if(S.tab==="resumen")cargarSemana()}
@@ -506,15 +536,19 @@ function pintarAviso(){$("aAviso").hidden=S.aviso==null;$("vActivo").checked=!!S
 $("vActivo").onchange=async()=>{const q=$("vActivo").checked,di=t=>{$("vEstado").textContent=t};$("vActivo").disabled=true;di("Guardando…");
   try{S.aviso=(await api("aviso",{activo:q})).avisoDiario;di(S.aviso?"Aviso activado para todos.":"Aviso desactivado para todos.")}catch(e){di(e.servidor?e.message:"Hace falta conexión para cambiar el aviso.")}
   $("vActivo").disabled=false;pintarAviso()};
-function abrirAjustes(id){$("vEstado").textContent="";pintarAviso();$("cEstado").textContent="";pintarRec();$("dAjustes").showModal();$("dAjustes").scrollTop=0;if(id&&$("rec-"+id))$("rec-"+id).focus()}
+function abrirAjustes(){$("vEstado").textContent="";pintarAviso();$("cEstado").textContent="";pintarRec();$("dAjustes").showModal();$("dAjustes").scrollTop=0}
 $("bAjustes").onclick=()=>abrirAjustes();
-$("pCargar").onclick=()=>abrirAjustes(W.p.id);
-$("dAjustes").addEventListener("close",()=>{if(!$("dPeso").open)return;if(!W.sin&&W.rec!=="mano"&&mesa(W.p.id))W.rec="mesa";pintarPeso()});
 $("fRec").oninput=()=>{$("rError").textContent=""};
-$("fRec").onsubmit=async e=>{e.preventDefault();const l=[];
-  for(const p of PROD.filter(x=>x.unidad==="g")){const v=leerPeso($("rec-"+p.id).value,"g");if(typeof v==="string"||v>=20000){$("rec-"+p.id).focus();return $("rError").textContent=`${p.nombre}: ${typeof v==="string"?v:"es demasiado peso, revísalo."}`}const m=mesa(p.id);if((v||0)!==(m?m.peso:0))l.push({id:p.id,nombre:p.nombre,peso:v||0})}
-  if(!l.length)return $("dAjustes").close();
-  $("rGuardar").disabled=true;const ok=await guardarRec(l);$("rGuardar").disabled=false;if(ok){$("dAjustes").close();tostar("Pesos guardados");pintar()}};
+$("fRec").onsubmit=async e=>{e.preventDefault();const l=[],vistos=new Set();
+  for(const f of document.querySelectorAll("#aLista .item")){const[n,w]=f.querySelectorAll("input"),nombre=n.value.replace(/\s+/g," ").trim(),v=leerPeso(w.value,"g"),mal=(i,t)=>{i.focus();$("rError").textContent=t};
+    if(!nombre&&!w.value.trim())continue; // fila vacía
+    if(!nombre)return mal(n,"Escribe el nombre del envase.");if(vistos.has(nombre.toLowerCase()))return mal(n,`${nombre} está repetido.`);
+    if(typeof v==="string")return mal(w,`${nombre}: ${v}`);if(!v)return mal(w,`${nombre}: escribe cuánto pesa vacío.`);if(v>=20000)return mal(w,`${nombre}: es demasiado peso, revísalo.`);
+    vistos.add(nombre.toLowerCase());l.push({id:f.dataset.env,nombre,peso:v})}
+  if(!l.length)return $("rError").textContent="Tiene que quedar al menos un envase.";
+  const ya=guardados(),c=[...l.filter(x=>{const y=ya.find(r=>r.id===x.id);return!y||y.nombre!==x.nombre||y.peso!==x.peso}),...ya.filter(y=>!l.some(x=>x.id===y.id)).map(y=>({...y,peso:0}))];
+  if(!c.length||!ya.length&&JSON.stringify(l)===JSON.stringify(ENVASES))return $("dAjustes").close(); // sin cambios
+  $("rGuardar").disabled=true;const ok=await guardarRec(c,l);$("rGuardar").disabled=false;if(ok){$("dAjustes").close();tostar("Envases guardados");pintar()}};
 $("fUrl").onsubmit=e=>{e.preventDefault();const u=$("uUrl").value.trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return $("uError").textContent="Tiene que empezar por https://script.google.com/ y terminar en /exec";pon("url",u);S.rec=[];S.datos=null;salir("Conectado con Google.")};
 $("bSalir").onclick=()=>salir();
 addEventListener("online",()=>{if(!$("app").hidden)cargar()});

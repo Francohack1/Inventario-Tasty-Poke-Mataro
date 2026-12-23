@@ -7,6 +7,8 @@ App: https://francohack1.github.io/Inventario-Tasty-Poke-Mataro/proteina/
 
 **Productos:** se agregan y se quitan en Configuración, dentro de la app. Quedan en la pestaña `Productos` de la hoja; lo quitado deja de figurar desde ese día y conserva su historial.
 
+**Envases:** se pesa sin hacer tare y la app resta el envase en todos los procesos. Se cambian en Configuración y quedan en la pestaña `Recipientes` (los de partida están en `ENVASES`, en `index.html`). Un producto puede llevar varios pesos, cada uno con su envase: se guardan como registros separados y se suman.
+
 **Varios dispositivos:** se puede pesar a la vez. Cada uno ve lo de los demás en unos 30 segundos.
 
 **Al cambiar `Codigo.gs`:** pegarlo en el script de Google sin borrar los valores de `AJUSTES` y publicar en Implementar > Gestionar implementaciones > Editar > Nueva versión (así se mantiene la URL). Hacerlo antes de subir `index.html`.
